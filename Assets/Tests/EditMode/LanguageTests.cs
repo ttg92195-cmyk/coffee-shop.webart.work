@@ -27,6 +27,10 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEveryTextOfTheCatalog() =>
 			CollectionAssert.IsEmpty(CatalogTexts().Where(t => !Ukrainian.Texts.ContainsKey(t)));
 
+		[Test]
+		public void Myanmar_HasEveryTextOfTheCatalog() =>
+			CollectionAssert.IsEmpty(CatalogTexts().Where(t => !Myanmar.Texts.ContainsKey(t)));
+
 		/// <summary>Every sentence written in the code of the screens and the rules, also those that are rarely seen.</summary>
 		[Test]
 		public void Ukrainian_HasEverySentenceOfTheCode()
@@ -47,6 +51,26 @@ namespace WebArtWork.CoffeeShop.Tests
 			CollectionAssert.IsEmpty(missing);
 		}
 
+		/// <summary>The same sentences, checked against the Myanmar dictionary.</summary>
+		[Test]
+		public void Myanmar_HasEverySentenceOfTheCode()
+		{
+			var missing = new List<string>();
+			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
+			{
+				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
+				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
+				{
+					var text = Regex.Unescape(match.Groups[1].Value);
+					// Sentences and labels start with a capital letter or a value and have a space; names of objects do not.
+					if (Regex.IsMatch(text, "^([A-Z]|\\{0\\}|1).*[a-z].* ") && !Myanmar.Texts.ContainsKey(text)) missing.Add(text);
+				}
+			}
+			// Prefixes of the names of objects, and a reason shown as the price; never on the screen.
+			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
+			CollectionAssert.IsEmpty(missing);
+		}
+
 		[Test]
 		public void Ukrainian_KeepsTheValuesAndTheStyle()
 		{
@@ -60,11 +84,32 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[Test]
+		public void Myanmar_KeepsTheValuesAndTheStyle()
+		{
+			foreach (var pair in Myanmar.Texts)
+			{
+				var english = Regex.Matches(pair.Key, "\\{\\d\\}").Select(m => m.Value).OrderBy(v => v);
+				var myanmar = Regex.Matches(pair.Value, "\\{\\d\\}").Select(m => m.Value).OrderBy(v => v);
+				CollectionAssert.AreEqual(english, myanmar, pair.Key);
+				Assert.IsFalse(pair.Value.Contains("\u2014") || pair.Value.Contains("'"), pair.Value);
+			}
+		}
+
+		[Test]
 		public void ReasonOfClosing_IsTranslatedFromAnOldSave()
 		{
 			Say.Use(Language.Ukrainian);
 			var text = Say.Reason("The shop ran out of money on day 12 and closed. Cut the costs and open again: working alone always pays the rent.");
 			StringAssert.StartsWith("На день 12 ", text);
+			Assert.IsNull(Say.Reason(null));
+		}
+
+		[Test]
+		public void ReasonOfClosing_IsTranslatedToMyanmarFromAnOldSave()
+		{
+			Say.Use(Language.Myanmar);
+			var text = Say.Reason("The shop ran out of money on day 12 and closed. Cut the costs and open again: working alone always pays the rent.");
+			StringAssert.StartsWith("နေ့ 12 ", text);
 			Assert.IsNull(Say.Reason(null));
 		}
 	}

@@ -41,6 +41,7 @@ namespace WebArtWork.CoffeeShop
 
 		public Text Text(Transform parent, string text, float x, float y, float width, float height, int size, Color colour, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false, bool wrap = true)
 		{
+			_ui.Font = GameFont.For(Say.Language);
 			var label = _ui.Label("Text", parent, Say.It(text), size, anchor, Vector2.up, Vector2.up, colour, wrap);
 			label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
 			label.lineSpacing = 1.05f;
@@ -51,6 +52,7 @@ namespace WebArtWork.CoffeeShop
 
 		public Button Button(Transform parent, string text, float x, float y, float width, float height, Look look, Action onClick, int size = 26)
 		{
+			_ui.Font = GameFont.For(Say.Language);
 			var button = _ui.Button(text, parent, Vector2.up, Vector2.up, () =>
 			{
 				Clicked?.Invoke();

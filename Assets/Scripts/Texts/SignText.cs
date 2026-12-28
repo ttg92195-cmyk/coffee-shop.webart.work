@@ -19,13 +19,26 @@ namespace WebArtWork.CoffeeShop
 
 		void Show()
 		{
+			var mesh = GetComponent<TextMesh>();
+			var font = GameFont.For(Say.Language);
+			if (mesh.font != font)
+			{
+				mesh.font = font;
+				GetComponent<MeshRenderer>().sharedMaterial = GameFont.WorldMaterial(font);
+			}
+			else if (Say.Language == Language.Myanmar && mesh.font != null && mesh.font.material != null)
+			{
+				// The atlas of a dynamic font is rebuilt when new letters arrive: keep the sign on the fresh one.
+				var material = GetComponent<MeshRenderer>().sharedMaterial;
+				if (material != null) material.mainTexture = mesh.font.material.mainTexture;
+			}
 			var lines = Say.It(English).Split('\n');
 			for (var i = 0; i < lines.Length; i++)
 			{
 				var gap = lines[i].IndexOf(Gap, System.StringComparison.Ordinal);
 				if (gap > 0) lines[i] = Say.It(lines[i].Substring(0, gap)) + lines[i].Substring(gap);
 			}
-			GetComponent<TextMesh>().text = string.Join("\n", lines);
+			mesh.text = string.Join("\n", lines);
 		}
 	}
 }

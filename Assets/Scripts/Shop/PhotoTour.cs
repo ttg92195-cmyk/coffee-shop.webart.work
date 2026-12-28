@@ -29,7 +29,7 @@ namespace WebArtWork.CoffeeShop
 			_folder = at >= 0 ? args[at + 1] : Path.Combine(Application.temporaryCachePath, "shots");
 			Directory.CreateDirectory(_folder);
 			var save = Path.Combine(Application.temporaryCachePath, "tour-" + Guid.NewGuid().ToString("N"));
-			Say.Fixed = Array.IndexOf(args, "-ukrainian") >= 0 ? Language.Ukrainian : Language.English;
+			Say.Fixed = Array.IndexOf(args, "-ukrainian") >= 0 ? Language.Ukrainian : Array.IndexOf(args, "-myanmar") >= 0 ? Language.Myanmar : Language.English;
 			_start = CoffeeShopGame.RealNow();
 			CoffeeShopGame.SaveDirectory = save;
 			CoffeeShopGame.Now = () => _start + (long)(_time * 1000);

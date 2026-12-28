@@ -421,7 +421,7 @@ namespace WebArtWork.CoffeeShop
 		Action Menu(RectTransform panel, Action rebuild)
 		{
 			Title(panel, "Menu", Say.It("Coffee Shop Business Simulator {0}", Application.version));
-			_kit.Button(panel, "Language / Мова: English", Left, 124, Inner, 72, UiKit.Look.Quiet, () => _game.ChooseLanguage(Say.Language == Language.English ? Language.Ukrainian : Language.English));
+			_kit.Button(panel, Say.It("Language: {0}", LanguageName(Say.Language)), Left, 124, Inner, 72, UiKit.Look.Quiet, () => _game.ChooseLanguage(Say.Language == Language.English ? Language.Myanmar : Say.Language == Language.Myanmar ? Language.Ukrainian : Language.English));
 			_kit.Button(panel, _game.Sounds.Muted ? "Sound: off" : "Sound: on", Left, 210, Inner, 72, UiKit.Look.Quiet, () =>
 			{
 				_game.Sounds.Mute(!_game.Sounds.Muted);
@@ -470,5 +470,9 @@ namespace WebArtWork.CoffeeShop
 				default: return "Check for updates";
 			}
 		}
+
+		/// <summary>The name of the language, written in the language itself: English, Myanmar in Myanmar, Ukrainian in Ukrainian.</summary>
+		static string LanguageName(Language language) =>
+				language == Language.Myanmar ? "မြန်မာ" : language == Language.Ukrainian ? "Українська" : "English";
 	}
 }

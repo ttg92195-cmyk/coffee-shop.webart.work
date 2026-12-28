@@ -1,0 +1,20 @@
+fileFormatVersion: 2
+guid: 2afcd5f9249a463ea4cc9731596c0894
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 16
+  forceTextureCase: -2
+  characterSpacing: 0
+  includeFontData: 1
+  use2xBehaviour: 0
+  useTrueTypeFont: 1
+  fontNames: []
+  fontTTFName:
+  fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvance: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant: 

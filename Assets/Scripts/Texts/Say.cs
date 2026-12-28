@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
-	public enum Language { English, Ukrainian }
+	public enum Language { English, Ukrainian, Myanmar }
 
 	/// <summary>
 	/// The language of the game. The English text is the key, so code reads as plain English and a missing translation shows
@@ -32,7 +32,8 @@ namespace WebArtWork.CoffeeShop
 				return;
 			}
 			var system = Application.systemLanguage == SystemLanguage.Ukrainian ? Language.Ukrainian : Language.English;
-			Use(EngineStorage.Current.GetInt(Key, (int)system) == (int)Language.Ukrainian ? Language.Ukrainian : Language.English);
+			var saved = EngineStorage.Current.GetInt(Key, (int)system);
+			Use(saved == (int)Language.Ukrainian ? Language.Ukrainian : saved == (int)Language.Myanmar ? Language.Myanmar : Language.English);
 		}
 
 		/// <summary>The player's choice: used now and remembered.</summary>
@@ -49,8 +50,13 @@ namespace WebArtWork.CoffeeShop
 			Changed?.Invoke();
 		}
 
-		public static string It(string english) =>
-			Language == Language.Ukrainian && !string.IsNullOrEmpty(english) && Ukrainian.Texts.TryGetValue(english, out var text) ? text : english;
+		public static string It(string english)
+		{
+			if (string.IsNullOrEmpty(english)) return english;
+			if (Language == Language.Ukrainian && Ukrainian.Texts.TryGetValue(english, out var ukrainian)) return ukrainian;
+			if (Language == Language.Myanmar && Myanmar.Texts.TryGetValue(english, out var myanmar)) return myanmar;
+			return english;
+		}
 
 		/// <summary>A text with places for values: <c>Say.It("Day {0}", 4)</c>.</summary>
 		public static string It(string english, params object[] values) => string.Format(It(english), values);

@@ -1,0 +1,85 @@
+name: Android Release APK
+
+# Manual trigger only: nothing starts by itself (no schedule, no push trigger).
+# Press "Run workflow" on the Actions page to build the APK.
+on:
+  workflow_dispatch:
+
+jobs:
+  # The repo rule: tests must pass before a release.
+  test:
+    name: EditMode tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache the Library folder
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-EditMode-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-EditMode-
+
+      - name: Run EditMode tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          testMode: EditMode
+          unityVersion: auto
+          artifactsPath: test-results
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EditModeTestResults
+          path: test-results
+
+  build:
+    name: Android Release APK
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache the Library folder
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Android-
+
+      # Licensing (pick ONE in the repo Secrets):
+      #   Personal: put the .ulf file content into UNITY_LICENSE.
+      #             Generate it once with game-ci/unity-activate using UNITY_EMAIL + UNITY_PASSWORD.
+      #   Professional: set UNITY_SERIAL (+ UNITY_EMAIL + UNITY_PASSWORD, already in Secrets).
+      - name: Build the Android Release APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          targetPlatform: Android
+          unityVersion: auto
+          # Signing: without keystore secrets the APK is signed with the debug key (fine for sideloading).
+          # To sign your own key, add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASS,
+          # ANDROID_KEYALIAS_NAME and ANDROID_KEYALIAS_PASS to the repo Secrets, then uncomment:
+          # androidKeystoreName: user.keystore
+          # androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          # androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          # androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          # androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoffeeShop-Android-Release
+          path: build/Android/*.apk

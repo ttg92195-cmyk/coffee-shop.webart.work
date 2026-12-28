@@ -190,7 +190,7 @@ namespace WebArtWork.CoffeeShop
 
 			// ---- Menu ----
 			["Coffee Shop Business Simulator {0}"] = "Симулятор кав’ярні, версія {0}",
-			["Language / Мова: English"] = "Мова / Language: українська",
+			["Language: {0}"] = "Мова: {0}",
 			["Sound: on"] = "Звук: увімкнено",
 			["Sound: off"] = "Звук: вимкнено",
 			["Website"] = "Сайт",
