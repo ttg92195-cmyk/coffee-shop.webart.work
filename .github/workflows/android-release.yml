@@ -1,9 +1,12 @@
 name: Android Release APK
 
-# Manual trigger only: nothing starts by itself (no schedule, no push trigger).
-# Press "Run workflow" on the Actions page to build the APK.
+# Builds automatically on every push to feat/myanmar-language (no schedule / no cron).
+# Can also be run manually: Actions -> Android Release APK -> Run workflow.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/myanmar-language
 
 jobs:
   # The repo rule: tests must pass before a release.
