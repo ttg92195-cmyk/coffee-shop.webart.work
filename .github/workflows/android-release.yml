@@ -252,8 +252,8 @@ jobs:
                 sleep 30
                 SIZE=$(stat -c%s /project/unity-ci-import.log 2>/dev/null || echo 0)
                 LINE="$(tail -n 1 /project/unity-ci-import.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
-                CPUT=$(awk '$2 ~ /Unity|java|gradle|dotnet|ILPP|ilpp/ { s += $14 + $15 } END { print s + 0 }' /proc/[0-9]*/stat 2>/dev/null || true)
-                BSZ=$(du -sk /project/build /project/Temp /project/Library/Bee 2>/dev/null | awk '{ s += $1 } END { print s + 0 }' || true)
+                CPUT=$(awk "\$2 ~ /Unity|java|gradle|dotnet|ILPP|ilpp/ { s += \$14 + \$15 } END { print s + 0 }" /proc/[0-9]*/stat 2>/dev/null || true)
+                BSZ=$(du -sk /project/build /project/Temp /project/Library/Bee 2>/dev/null | awk "{ s += \$1 } END { print s + 0 }" || true)
                 if [ "$SIZE" != "$LASTSIZE" ] || [ "$CPUT" != "$LASTCPUT" ] || [ "$BSZ" != "$LASTBSZ" ]; then
                   STALL=0
                 else
@@ -262,7 +262,7 @@ jobs:
                 LASTSIZE=$SIZE
                 LASTCPUT=$CPUT
                 LASTBSZ=$BSZ
-                TOP="$(ps -eo pcpu,comm --sort=-pcpu --no-headers 2>/dev/null | head -n 1 | awk '{ printf "%s %s%%", $2, $1 }' || true)"
+                TOP="$(ps -eo pcpu,comm --sort=-pcpu --no-headers 2>/dev/null | head -n 1 | awk "{ printf \"%s %s%%\", \$2, \$1 }" || true)"
                 echo "[import $(( (SECONDS - START) / 60 ))m] log=${SIZE}B cpu=${CPUT}j disk=${BSZ}KB stall=${STALL}s top: ${TOP:-?} | ${LINE:-<no output yet>}"
                 if [ "$STALL" -ge 900 ]; then
                   echo "##[error]No liveness signal (log, CPU, disk) for 15 minutes - the editor is stuck."
@@ -372,8 +372,8 @@ jobs:
                 sleep 30
                 SIZE=$(stat -c%s /project/unity-ci-build.log 2>/dev/null || echo 0)
                 LINE="$(tail -n 1 /project/unity-ci-build.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
-                CPUT=$(awk '$2 ~ /Unity|java|gradle|dotnet|ILPP|ilpp/ { s += $14 + $15 } END { print s + 0 }' /proc/[0-9]*/stat 2>/dev/null || true)
-                BSZ=$(du -sk /project/build /project/Temp /project/Library/Bee 2>/dev/null | awk '{ s += $1 } END { print s + 0 }' || true)
+                CPUT=$(awk "\$2 ~ /Unity|java|gradle|dotnet|ILPP|ilpp/ { s += \$14 + \$15 } END { print s + 0 }" /proc/[0-9]*/stat 2>/dev/null || true)
+                BSZ=$(du -sk /project/build /project/Temp /project/Library/Bee 2>/dev/null | awk "{ s += \$1 } END { print s + 0 }" || true)
                 if [ "$SIZE" != "$LASTSIZE" ] || [ "$CPUT" != "$LASTCPUT" ] || [ "$BSZ" != "$LASTBSZ" ]; then
                   STALL=0
                 else
@@ -382,7 +382,7 @@ jobs:
                 LASTSIZE=$SIZE
                 LASTCPUT=$CPUT
                 LASTBSZ=$BSZ
-                TOP="$(ps -eo pcpu,comm --sort=-pcpu --no-headers 2>/dev/null | head -n 1 | awk '{ printf "%s %s%%", $2, $1 }' || true)"
+                TOP="$(ps -eo pcpu,comm --sort=-pcpu --no-headers 2>/dev/null | head -n 1 | awk "{ printf \"%s %s%%\", \$2, \$1 }" || true)"
                 echo "[build $(( (SECONDS - START) / 60 ))m] log=${SIZE}B cpu=${CPUT}j disk=${BSZ}KB stall=${STALL}s top: ${TOP:-?} | ${LINE:-<no output yet>}"
                 if [ "$STALL" -ge 600 ]; then
                   echo "##[error]No liveness signal (log, CPU, disk) for 10 minutes - the editor is stuck."
