@@ -16,8 +16,11 @@
 # The editor log is written to a FILE (not /dev/stdout) - streaming the huge
 # per-asset import log to the Actions step log can block and freeze the
 # editor mid-import. A heartbeat line every 30 s (log size + last line) keeps
-# liveness visible, and both editor logs are uploaded as an artifact on every
-# outcome so a hang can be diagnosed afterwards.
+# liveness visible, a stall watchdog kills the editor after 10-15 minutes of
+# zero log growth (dumps worker logs + process list first) instead of burning
+# the whole 3 h step timeout, and the editor logs PLUS the asset import worker
+# logs (Logs/*.log) are uploaded as an artifact on every outcome so a hang can
+# be diagnosed afterwards.
 #
 #   1. Secrets required (Settings -> Secrets and variables -> Actions):
 #        UNITY_EMAIL    - Unity account email
@@ -151,7 +154,19 @@ jobs:
       # Step A: import the project once (editor -quit, no build). The editor
       # log goes to a FILE inside the container; a heartbeat line every 30 s
       # (log size + last line) proves liveness without streaming the huge
-      # per-asset import log through the Actions step log.
+      # per-asset import log through the Actions step log. If the log stops
+      # growing for 15 minutes the editor is stuck: dump diagnostics and
+      # fail fast instead of burning the whole timeout.
+      #
+      # -refreshImportMode InProcess: import all assets in the editor
+      # process instead of in separate AssetImportWorker processes. Runs #11
+      # and #12 both froze silently inside the out-of-process import worker
+      # while it imported the QuickSearch (ASIAI0B) index artifacts - the
+      # editor kept waiting on a worker that had stopped answering. This is
+      # consistent with the known Linux 6000.6+ import-worker crash reports
+      # (Unity discussions thread IN-143138). In-process import avoids that
+      # worker path completely; if anything goes wrong now it throws a
+      # visible error instead of hanging forever.
       # -------------------------------------------------------------------
       - name: Import Unity project (Android)
         timeout-minutes: 120
@@ -212,15 +227,41 @@ jobs:
                 -batchmode -nographics \
                 -projectPath /project \
                 -buildTarget Android \
+                -refreshImportMode InProcess \
                 -quit \
                 -logFile /project/unity-ci-import.log &
               UPID=$!
               START=$SECONDS
+              LASTSIZE=0
+              STALL=0
               while kill -0 "$UPID" 2>/dev/null; do
                 sleep 30
                 SIZE=$(stat -c%s /project/unity-ci-import.log 2>/dev/null || echo 0)
                 LINE="$(tail -n 1 /project/unity-ci-import.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
-                echo "[import $(( (SECONDS - START) / 60 ))m] log=${SIZE}B last: ${LINE:-<no output yet>}"
+                if [ "$SIZE" = "$LASTSIZE" ]; then
+                  STALL=$((STALL + 30))
+                else
+                  STALL=0
+                  LASTSIZE=$SIZE
+                fi
+                echo "[import $(( (SECONDS - START) / 60 ))m] log=${SIZE}B stall=${STALL}s last: ${LINE:-<no output yet>}"
+                if [ "$STALL" -ge 900 ]; then
+                  echo "##[error]Editor log has not grown for 15 minutes - the editor is stuck."
+                  echo "--- last 40 lines of the editor log:"
+                  tail -n 40 /project/unity-ci-import.log 2>/dev/null || true
+                  echo "--- import worker logs (Logs/):"
+                  for WLOG in /project/Logs/*.log; do
+                    if [ -f "$WLOG" ]; then
+                      echo "--- $WLOG (last 30 lines):"
+                      tail -n 30 "$WLOG" || true
+                    fi
+                  done
+                  echo "--- processes still alive inside the container:"
+                  ps -eo pid,ppid,etime,pcpu,pmem,args --sort=-pcpu | head -25 || true
+                  kill -9 "$UPID" 2>/dev/null || true
+                  sleep 5
+                  exit 1
+                fi
               done
               wait "$UPID" && RC=0 || RC=$?
               echo "Import editor exit code: $RC"
@@ -238,8 +279,8 @@ jobs:
           key: Library-Android-6000.7.1f1-v2
 
       # -------------------------------------------------------------------
-      # Step B: build the APK on the warm Library. Same file-log + heartbeat
-      # pattern as the import step.
+      # Step B: build the APK on the warm Library. Same file-log, heartbeat,
+      # stall watchdog and InProcess import mode as the import step.
       # -------------------------------------------------------------------
       - name: Build Android APK
         timeout-minutes: 180
@@ -296,15 +337,41 @@ jobs:
                 -batchmode -nographics \
                 -projectPath /project \
                 -buildTarget Android \
+                -refreshImportMode InProcess \
                 -executeMethod CoffeeShop.EditorTools.AndroidBuildScript.BuildAndroidAPK \
                 -logFile /project/unity-ci-build.log &
               UPID=$!
               START=$SECONDS
+              LASTSIZE=0
+              STALL=0
               while kill -0 "$UPID" 2>/dev/null; do
                 sleep 30
                 SIZE=$(stat -c%s /project/unity-ci-build.log 2>/dev/null || echo 0)
                 LINE="$(tail -n 1 /project/unity-ci-build.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
-                echo "[build $(( (SECONDS - START) / 60 ))m] log=${SIZE}B last: ${LINE:-<no output yet>}"
+                if [ "$SIZE" = "$LASTSIZE" ]; then
+                  STALL=$((STALL + 30))
+                else
+                  STALL=0
+                  LASTSIZE=$SIZE
+                fi
+                echo "[build $(( (SECONDS - START) / 60 ))m] log=${SIZE}B stall=${STALL}s last: ${LINE:-<no output yet>}"
+                if [ "$STALL" -ge 600 ]; then
+                  echo "##[error]Editor log has not grown for 10 minutes - the editor is stuck."
+                  echo "--- last 40 lines of the editor log:"
+                  tail -n 40 /project/unity-ci-build.log 2>/dev/null || true
+                  echo "--- import worker logs (Logs/):"
+                  for WLOG in /project/Logs/*.log; do
+                    if [ -f "$WLOG" ]; then
+                      echo "--- $WLOG (last 30 lines):"
+                      tail -n 30 "$WLOG" || true
+                    fi
+                  done
+                  echo "--- processes still alive inside the container:"
+                  ps -eo pid,ppid,etime,pcpu,pmem,args --sort=-pcpu | head -25 || true
+                  kill -9 "$UPID" 2>/dev/null || true
+                  sleep 5
+                  exit 1
+                fi
               done
               wait "$UPID" && RC=0 || RC=$?
               echo "Build editor exit code: $RC"
@@ -313,8 +380,10 @@ jobs:
               exit "$RC"
             '
 
-      # Full editor logs for diagnosis - uploaded even when the job fails,
-      # times out or is cancelled.
+      # Full editor logs AND asset import worker logs for diagnosis -
+      # uploaded even when the job fails, times out or is cancelled. The
+      # AssetImportWorker*.log files under Logs/ are the ones that record
+      # what the import worker was doing when the editor froze.
       - name: Upload Unity editor logs (always)
         if: always()
         uses: actions/upload-artifact@v4
@@ -323,6 +392,7 @@ jobs:
           path: |
             unity-ci-import.log
             unity-ci-build.log
+            Logs/*.log
           if-no-files-found: ignore
           retention-days: 7
 
