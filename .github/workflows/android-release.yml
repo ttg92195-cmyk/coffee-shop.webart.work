@@ -15,12 +15,16 @@
 #   2. Build the APK on the warm Library.
 # The editor log is written to a FILE (not /dev/stdout) - streaming the huge
 # per-asset import log to the Actions step log can block and freeze the
-# editor mid-import. A heartbeat line every 30 s (log size + last line) keeps
-# liveness visible, a stall watchdog kills the editor after 10-15 minutes of
-# zero log growth (dumps worker logs + process list first) instead of burning
-# the whole 3 h step timeout, and the editor logs PLUS the asset import worker
-# logs (Logs/*.log) are uploaded as an artifact on every outcome so a hang can
-# be diagnosed afterwards.
+# editor mid-import. A heartbeat line every 30 s (log size + CPU jiffies of
+# the Unity/Gradle processes + build-disk usage) keeps liveness visible, and
+# the stall watchdog only kills the editor when NONE of the three signals
+# has changed for 10-15 minutes (dumps worker logs + process list first)
+# instead of burning the whole 3 h step timeout. Run #13 proved log growth
+# alone is not enough: during the Gradle/IL2CPP phase the editor log stays
+# silent for 10+ minutes while the Gradle daemon compiles at ~30% CPU, so a
+# log-only watchdog killed a healthy build. The editor logs PLUS the asset
+# import worker logs (Logs/*.log) are uploaded as an artifact on every
+# outcome so a hang can be diagnosed afterwards.
 #
 #   1. Secrets required (Settings -> Secrets and variables -> Actions):
 #        UNITY_EMAIL    - Unity account email
@@ -153,10 +157,11 @@ jobs:
       # -------------------------------------------------------------------
       # Step A: import the project once (editor -quit, no build). The editor
       # log goes to a FILE inside the container; a heartbeat line every 30 s
-      # (log size + last line) proves liveness without streaming the huge
-      # per-asset import log through the Actions step log. If the log stops
-      # growing for 15 minutes the editor is stuck: dump diagnostics and
-      # fail fast instead of burning the whole timeout.
+      # (log size + CPU jiffies + disk usage + last line) proves liveness
+      # without streaming the huge per-asset import log through the Actions
+      # step log. Only when ALL three signals stay frozen for 15 minutes is
+      # the editor considered stuck: dump diagnostics and fail fast instead
+      # of burning the whole timeout.
       #
       # -refreshImportMode InProcess: import all assets in the editor
       # process instead of in separate AssetImportWorker processes. Runs #11
@@ -167,6 +172,13 @@ jobs:
       # (Unity discussions thread IN-143138). In-process import avoids that
       # worker path completely; if anything goes wrong now it throws a
       # visible error instead of hanging forever.
+      #
+      # The watchdog tracks three liveness signals, not just the log size:
+      # editor log bytes, total CPU jiffies of the Unity/Gradle processes
+      # (via /proc/*/stat) and the disk usage of build/, Temp/ and
+      # Library/Bee. Run #13 showed why: the Gradle phase writes nothing to
+      # the editor log for many minutes while the Gradle daemon compiles - a
+      # log-only stall check killed a perfectly healthy build after 10 min.
       # -------------------------------------------------------------------
       - name: Import Unity project (Android)
         timeout-minutes: 120
@@ -233,20 +245,27 @@ jobs:
               UPID=$!
               START=$SECONDS
               LASTSIZE=0
+              LASTCPUT=0
+              LASTBSZ=0
               STALL=0
               while kill -0 "$UPID" 2>/dev/null; do
                 sleep 30
                 SIZE=$(stat -c%s /project/unity-ci-import.log 2>/dev/null || echo 0)
                 LINE="$(tail -n 1 /project/unity-ci-import.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
-                if [ "$SIZE" = "$LASTSIZE" ]; then
-                  STALL=$((STALL + 30))
-                else
+                CPUT=$(awk '$2 ~ /Unity|java|gradle|dotnet|ILPP|ilpp/ { s += $14 + $15 } END { print s + 0 }' /proc/[0-9]*/stat 2>/dev/null || true)
+                BSZ=$(du -sk /project/build /project/Temp /project/Library/Bee 2>/dev/null | awk '{ s += $1 } END { print s + 0 }' || true)
+                if [ "$SIZE" != "$LASTSIZE" ] || [ "$CPUT" != "$LASTCPUT" ] || [ "$BSZ" != "$LASTBSZ" ]; then
                   STALL=0
-                  LASTSIZE=$SIZE
+                else
+                  STALL=$((STALL + 30))
                 fi
-                echo "[import $(( (SECONDS - START) / 60 ))m] log=${SIZE}B stall=${STALL}s last: ${LINE:-<no output yet>}"
+                LASTSIZE=$SIZE
+                LASTCPUT=$CPUT
+                LASTBSZ=$BSZ
+                TOP="$(ps -eo pcpu,comm --sort=-pcpu --no-headers 2>/dev/null | head -n 1 | awk '{ printf "%s %s%%", $2, $1 }' || true)"
+                echo "[import $(( (SECONDS - START) / 60 ))m] log=${SIZE}B cpu=${CPUT}j disk=${BSZ}KB stall=${STALL}s top: ${TOP:-?} | ${LINE:-<no output yet>}"
                 if [ "$STALL" -ge 900 ]; then
-                  echo "##[error]Editor log has not grown for 15 minutes - the editor is stuck."
+                  echo "##[error]No liveness signal (log, CPU, disk) for 15 minutes - the editor is stuck."
                   echo "--- last 40 lines of the editor log:"
                   tail -n 40 /project/unity-ci-import.log 2>/dev/null || true
                   echo "--- import worker logs (Logs/):"
@@ -280,7 +299,10 @@ jobs:
 
       # -------------------------------------------------------------------
       # Step B: build the APK on the warm Library. Same file-log, heartbeat,
-      # stall watchdog and InProcess import mode as the import step.
+      # three-signal stall watchdog (log + CPU + disk) and InProcess import
+      # mode as the import step. IMPORTANT: during the Gradle/IL2CPP stage
+      # the editor log can stay silent for 10+ minutes while Gradle compiles
+      # - that is normal. Only kill the editor when ALL signals go quiet.
       # -------------------------------------------------------------------
       - name: Build Android APK
         timeout-minutes: 180
@@ -343,20 +365,27 @@ jobs:
               UPID=$!
               START=$SECONDS
               LASTSIZE=0
+              LASTCPUT=0
+              LASTBSZ=0
               STALL=0
               while kill -0 "$UPID" 2>/dev/null; do
                 sleep 30
                 SIZE=$(stat -c%s /project/unity-ci-build.log 2>/dev/null || echo 0)
                 LINE="$(tail -n 1 /project/unity-ci-build.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
-                if [ "$SIZE" = "$LASTSIZE" ]; then
-                  STALL=$((STALL + 30))
-                else
+                CPUT=$(awk '$2 ~ /Unity|java|gradle|dotnet|ILPP|ilpp/ { s += $14 + $15 } END { print s + 0 }' /proc/[0-9]*/stat 2>/dev/null || true)
+                BSZ=$(du -sk /project/build /project/Temp /project/Library/Bee 2>/dev/null | awk '{ s += $1 } END { print s + 0 }' || true)
+                if [ "$SIZE" != "$LASTSIZE" ] || [ "$CPUT" != "$LASTCPUT" ] || [ "$BSZ" != "$LASTBSZ" ]; then
                   STALL=0
-                  LASTSIZE=$SIZE
+                else
+                  STALL=$((STALL + 30))
                 fi
-                echo "[build $(( (SECONDS - START) / 60 ))m] log=${SIZE}B stall=${STALL}s last: ${LINE:-<no output yet>}"
+                LASTSIZE=$SIZE
+                LASTCPUT=$CPUT
+                LASTBSZ=$BSZ
+                TOP="$(ps -eo pcpu,comm --sort=-pcpu --no-headers 2>/dev/null | head -n 1 | awk '{ printf "%s %s%%", $2, $1 }' || true)"
+                echo "[build $(( (SECONDS - START) / 60 ))m] log=${SIZE}B cpu=${CPUT}j disk=${BSZ}KB stall=${STALL}s top: ${TOP:-?} | ${LINE:-<no output yet>}"
                 if [ "$STALL" -ge 600 ]; then
-                  echo "##[error]Editor log has not grown for 10 minutes - the editor is stuck."
+                  echo "##[error]No liveness signal (log, CPU, disk) for 10 minutes - the editor is stuck."
                   echo "--- last 40 lines of the editor log:"
                   tail -n 40 /project/unity-ci-build.log 2>/dev/null || true
                   echo "--- import worker logs (Logs/):"
