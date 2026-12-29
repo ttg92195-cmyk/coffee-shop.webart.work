@@ -21,7 +21,9 @@ namespace WebArtWork.CoffeeShop
                         if (_myanmar == null)
                         {
                                 _myanmar = Resources.Load<Font>("Fonts/Padauk-Regular");
-                                if (_myanmar != null) _myanmar.fallbacks = new List<Font> { defaultFont };
+                                // Unity 6000: Font has no public fallbacks API, so the assignment
+                                // was removed. A dynamic font falls back to the OS-installed fonts
+                                // by itself, so signs Padauk lacks (the hryvnia mark) still render.
                         }
                         return _myanmar != null ? _myanmar : defaultFont;
                 }
