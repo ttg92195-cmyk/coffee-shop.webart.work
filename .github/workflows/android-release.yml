@@ -1,5 +1,11 @@
 name: Android Release APK
 
+# The test runner publishes the results as a check run, so the token needs
+# the checks permission; everything else stays read-only.
+permissions:
+  checks: write
+  contents: read
+
 # Builds automatically on every push to feat/myanmar-language (no schedule / no cron).
 # Can also be run manually: Actions -> Android Release APK -> Run workflow.
 on:
