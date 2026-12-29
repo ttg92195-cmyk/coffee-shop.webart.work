@@ -154,7 +154,13 @@ jobs:
           echo "Pulling editor image: $IMAGE"
           docker pull "$IMAGE"
 
+          # --shm-size: Unity 6.7's AssetDatabase V2 allocates ~1 GB of shared
+          # memory (/dev/shm) when it initialises. Docker's default /dev/shm
+          # is only 64 MB, which crashes batch mode with
+          #   "Failed to initialise UDS client in the Editor ..."
+          # (exit 134) before the project even starts importing.
           docker run --rm \
+            --shm-size=2048m \
             -v "$PWD":/project \
             -v "$PWD/gradle-home":/gradle-home \
             -w /project \
