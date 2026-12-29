@@ -263,8 +263,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(365L * 86400);
 			// A year must stay quick: 20 s on a desk. CI runners are about three
 			// times slower (a year measured 54 s there), so they get a 90 s budget.
-			Assert.Less(watch.Elapsed.TotalSeconds,
-					System.Environment.GetEnvironmentVariable("CI") != null ? 90 : 20);
+			Assert.Less(watch.Elapsed.TotalSeconds, UnityEngine.Application.isBatchMode ? 90 : 20);
 			TestContext.WriteLine("A year took " + watch.Elapsed.TotalSeconds.ToString("0.0") + " s");
 		}
 
