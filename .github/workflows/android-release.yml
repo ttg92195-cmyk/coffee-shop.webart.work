@@ -10,6 +10,15 @@
 # UNITY_PASSWORD secrets), inside the official unityci editor docker image.
 # No .ulf, no serial, no PC needed.
 #
+# Structure:
+#   1. Import the project once (editor -quit, no build) and cache Library.
+#   2. Build the APK on the warm Library.
+# The editor log is written to a FILE (not /dev/stdout) - streaming the huge
+# per-asset import log to the Actions step log can block and freeze the
+# editor mid-import. A heartbeat line every 30 s (log size + last line) keeps
+# liveness visible, and both editor logs are uploaded as an artifact on every
+# outcome so a hang can be diagnosed afterwards.
+#
 #   1. Secrets required (Settings -> Secrets and variables -> Actions):
 #        UNITY_EMAIL    - Unity account email
 #        UNITY_PASSWORD - Unity account password
@@ -61,16 +70,18 @@ jobs:
           fetch-depth: 1
           lfs: false
 
-      # Best-effort cache of the Unity import cache. A failed cache save
-      # only costs build time.
-      - name: Cache Unity Library
-        uses: actions/cache@v4
-        continue-on-error: true
+      # Restore the imported Library from a previous run. The generic
+      # "Library-" restore key also picks up the EditMode test caches the
+      # old GameCI workflow saved (same editor version) - Unity re-imports
+      # whatever changed, which is still much faster than a cold import.
+      - name: Restore Unity Library cache
+        uses: actions/cache/restore@v4
         with:
           path: Library
-          key: Library-Android-6000.7.1f1
+          key: Library-Android-6000.7.1f1-v2
           restore-keys: |
-            Library-Android-
+            Library-Android-6000.7.1f1-
+            Library-
 
       # Gradle dependency cache: the final Gradle stage re-downloads the whole
       # Android Gradle Plugin toolchain (~200 MB) from Maven Central on every
@@ -136,15 +147,14 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
 
-      # Direct build inside the official unityci editor image:
-      #   1. Activate the Personal license with the Unity Licensing Client
-      #      (email + password only - no .ulf, no serial).
-      #   2. Run the editor with
-      #      CoffeeShop.EditorTools.AndroidBuildScript.BuildAndroidAPK
-      #      (Assets/Editor/AndroidBuildScript.cs) to produce
-      #      build/Android/CoffeeShop.apk.
-      - name: Build Android APK
-        timeout-minutes: 180
+      # -------------------------------------------------------------------
+      # Step A: import the project once (editor -quit, no build). The editor
+      # log goes to a FILE inside the container; a heartbeat line every 30 s
+      # (log size + last line) proves liveness without streaming the huge
+      # per-asset import log through the Actions step log.
+      # -------------------------------------------------------------------
+      - name: Import Unity project (Android)
+        timeout-minutes: 120
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -157,8 +167,7 @@ jobs:
           # --shm-size: Unity 6.7's AssetDatabase V2 allocates ~1 GB of shared
           # memory (/dev/shm) when it initialises. Docker's default /dev/shm
           # is only 64 MB, which crashes batch mode with
-          #   "Failed to initialise UDS client in the Editor ..."
-          # (exit 134) before the project even starts importing.
+          #   "Failed to initialise UDS client in the Editor ..." (exit 134).
           docker run --rm \
             --shm-size=2048m \
             -v "$PWD":/project \
@@ -166,13 +175,12 @@ jobs:
             -w /project \
             -e UNITY_EMAIL \
             -e UNITY_PASSWORD \
-            -e GRADLE_USER_HOME=/gradle-home \
             -e HOME=/root \
             "$IMAGE" \
             /bin/bash -ec '
               set -o pipefail
 
-              echo "=== [1/3] Locate Unity Licensing Client ==="
+              echo "=== [1/2] Locate Unity Licensing Client ==="
               LIC="$(find /opt -name "Unity.Licensing.Client" -not -name "*.config" 2>/dev/null | head -n 1 || true)"
               if [ -z "$LIC" ]; then
                 for CAND in \
@@ -188,26 +196,135 @@ jobs:
                 exit 1
               fi
               echo "Licensing client: $LIC"
-              ls -la "$(dirname "$LIC")" || true
-              "$LIC" --help 2>&1 | head -80 || true
 
-              echo "=== [2/3] Activate Personal license (email + password) ==="
+              echo "=== [2/2] Activate Personal license (email + password) ==="
               "$LIC" --activate-all --include-personal \
                 --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD"
 
-              echo "=== [3/3] Build Android APK ==="
+              echo "=== Import Unity project (no build, log to file) ==="
               UNITY_BIN="$(command -v unity-editor || echo /opt/unity/Editor/Unity)"
               echo "Editor binary: $UNITY_BIN"
               WRAP=""
               command -v xvfb-run >/dev/null 2>&1 && WRAP="xvfb-run -a"
+              rm -f /project/unity-ci-import.log
+              # shellcheck disable=SC2086
+              $WRAP "$UNITY_BIN" \
+                -batchmode -nographics \
+                -projectPath /project \
+                -buildTarget Android \
+                -quit \
+                -logFile /project/unity-ci-import.log &
+              UPID=$!
+              START=$SECONDS
+              while kill -0 "$UPID" 2>/dev/null; do
+                sleep 30
+                SIZE=$(stat -c%s /project/unity-ci-import.log 2>/dev/null || echo 0)
+                LINE="$(tail -n 1 /project/unity-ci-import.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
+                echo "[import $(( (SECONDS - START) / 60 ))m] log=${SIZE}B last: ${LINE:-<no output yet>}"
+              done
+              wait "$UPID" && RC=0 || RC=$?
+              echo "Import editor exit code: $RC"
+              tail -n 5 /project/unity-ci-import.log 2>/dev/null || true
+              exit "$RC"
+            '
+
+      # Cache the imported Library as soon as the import step succeeds - a
+      # later build failure no longer throws the (expensive) import away.
+      - name: Save Unity Library cache
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: Library
+          key: Library-Android-6000.7.1f1-v2
+
+      # -------------------------------------------------------------------
+      # Step B: build the APK on the warm Library. Same file-log + heartbeat
+      # pattern as the import step.
+      # -------------------------------------------------------------------
+      - name: Build Android APK
+        timeout-minutes: 180
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          IMAGE="unityci/editor:ubuntu-6000.7.1f1-android-4.0.0"
+          echo "Editor image already pulled by the import step."
+
+          docker run --rm \
+            --shm-size=2048m \
+            -v "$PWD":/project \
+            -v "$PWD/gradle-home":/gradle-home \
+            -w /project \
+            -e UNITY_EMAIL \
+            -e UNITY_PASSWORD \
+            -e GRADLE_USER_HOME=/gradle-home \
+            -e HOME=/root \
+            "$IMAGE" \
+            /bin/bash -ec '
+              set -o pipefail
+
+              echo "=== [1/2] Locate Unity Licensing Client ==="
+              LIC="$(find /opt -name "Unity.Licensing.Client" -not -name "*.config" 2>/dev/null | head -n 1 || true)"
+              if [ -z "$LIC" ]; then
+                for CAND in \
+                  /opt/unity/Editor/Unity.Licensing.Client \
+                  /opt/unity/Editor/Data/Resources/LicensingClient/Unity.Licensing.Client \
+                  /opt/unity/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client; do
+                  [ -e "$CAND" ] && LIC="$CAND" && break
+                done
+              fi
+              if [ -z "$LIC" ]; then
+                echo "##[error]Unity.Licensing.Client not found - searching whole fs:"
+                find / \( -iname "*Licensing*" \) -not -path "/proc/*" 2>/dev/null | head -30
+                exit 1
+              fi
+              echo "Licensing client: $LIC"
+
+              echo "=== [2/2] Activate Personal license (email + password) ==="
+              "$LIC" --activate-all --include-personal \
+                --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD"
+
+              echo "=== Build Android APK (executeMethod, log to file) ==="
+              UNITY_BIN="$(command -v unity-editor || echo /opt/unity/Editor/Unity)"
+              echo "Editor binary: $UNITY_BIN"
+              WRAP=""
+              command -v xvfb-run >/dev/null 2>&1 && WRAP="xvfb-run -a"
+              rm -f /project/unity-ci-build.log
               # shellcheck disable=SC2086
               $WRAP "$UNITY_BIN" \
                 -batchmode -nographics \
                 -projectPath /project \
                 -buildTarget Android \
                 -executeMethod CoffeeShop.EditorTools.AndroidBuildScript.BuildAndroidAPK \
-                -logFile /dev/stdout
+                -logFile /project/unity-ci-build.log &
+              UPID=$!
+              START=$SECONDS
+              while kill -0 "$UPID" 2>/dev/null; do
+                sleep 30
+                SIZE=$(stat -c%s /project/unity-ci-build.log 2>/dev/null || echo 0)
+                LINE="$(tail -n 1 /project/unity-ci-build.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
+                echo "[build $(( (SECONDS - START) / 60 ))m] log=${SIZE}B last: ${LINE:-<no output yet>}"
+              done
+              wait "$UPID" && RC=0 || RC=$?
+              echo "Build editor exit code: $RC"
+              tail -n 5 /project/unity-ci-build.log 2>/dev/null || true
+              ls -la /project/build/Android/ 2>/dev/null || true
+              exit "$RC"
             '
+
+      # Full editor logs for diagnosis - uploaded even when the job fails,
+      # times out or is cancelled.
+      - name: Upload Unity editor logs (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unity-Editor-Logs
+          path: |
+            unity-ci-import.log
+            unity-ci-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
