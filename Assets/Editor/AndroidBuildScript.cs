@@ -112,6 +112,14 @@ namespace CoffeeShop.EditorTools
             Debug.Log("Android build succeeded: " + outputPath +
                       " (" + summary.totalSize + " bytes). Output: " +
                       summary.outputPath);
+
+            // Exit the editor explicitly. Run #15 (CI) proved that without
+            // this - and without "-quit" on the command line - a SUCCESSFUL
+            // build leaves the editor alive in its normal editor loop
+            // (startup indexing, Licensing heartbeats) and the CI job burns
+            // its whole timeout although the APK is already written. Fail
+            // paths above already call Exit(1).
+            EditorApplication.Exit(0);
         }
     }
 }

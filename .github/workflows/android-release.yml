@@ -18,13 +18,18 @@
 # editor mid-import. A heartbeat line every 30 s (log size + CPU jiffies of
 # the Unity/Gradle processes + build-disk usage) keeps liveness visible, and
 # the stall watchdog only kills the editor when NONE of the three signals
-# has changed for 10-15 minutes (dumps worker logs + process list first)
-# instead of burning the whole 3 h step timeout. Run #13 proved log growth
-# alone is not enough: during the Gradle/IL2CPP phase the editor log stays
-# silent for 10+ minutes while the Gradle daemon compiles at ~30% CPU, so a
-# log-only watchdog killed a healthy build. The editor logs PLUS the asset
-# import worker logs (Logs/*.log) are uploaded as an artifact on every
-# outcome so a hang can be diagnosed afterwards.
+# shows a MEANINGFUL change for 15 minutes (dumps worker logs + process list
+# first) instead of burning the whole step timeout. Run #13 proved log
+# growth alone is not enough: during the Gradle/IL2CPP phase the editor log
+# stays silent for 10+ minutes while the Gradle daemon compiles at ~30% CPU,
+# so a log-only watchdog killed a healthy build. Run #15 proved the opposite
+# trap: an idle editor still emits ~5 CPU jiffies per 30 s (Licensing
+# heartbeat) and a few log bytes, which reset the watchdog forever while the
+# build had ALREADY SUCCEEDED and the editor simply never exited - fixed by
+# -quit on the build invocation plus EditorApplication.Exit(0) in the build
+# script, and by requiring meaningful deltas in the watchdog. The editor
+# logs PLUS the asset import worker logs (Logs/*.log) are uploaded as an
+# artifact on every outcome so a hang can be diagnosed afterwards.
 #
 #   1. Secrets required (Settings -> Secrets and variables -> Actions):
 #        UNITY_EMAIL    - Unity account email
@@ -254,7 +259,13 @@ jobs:
                 LINE="$(tail -n 1 /project/unity-ci-import.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
                 CPUT=$(awk "\$2 ~ /Unity|java|gradle|dotnet|ILPP|ilpp/ { s += \$14 + \$15 } END { print s + 0 }" /proc/[0-9]*/stat 2>/dev/null || true)
                 BSZ=$(du -sk /project/build /project/Temp /project/Library/Bee 2>/dev/null | awk "{ s += \$1 } END { print s + 0 }" || true)
-                if [ "$SIZE" != "$LASTSIZE" ] || [ "$CPUT" != "$LASTCPUT" ] || [ "$BSZ" != "$LASTBSZ" ]; then
+                # Meaningful-delta rule: an idle editor still emits a Licensing
+                # heartbeat (~5 CPU jiffies per 30 s) and a few log bytes;
+                # run #15 proved that counting ANY change as progress lets a
+                # finished-but-not-exited editor burn the whole step timeout.
+                # Only real work (>=1 KB log growth, >=20 CPU jiffies or >=1 MB
+                # build-disk growth per 30 s) resets the stall counter.
+                if [ $((SIZE - LASTSIZE)) -ge 1000 ] || [ $((CPUT - LASTCPUT)) -ge 20 ] || [ $((BSZ - LASTBSZ)) -ge 1024 ]; then
                   STALL=0
                 else
                   STALL=$((STALL + 30))
@@ -303,6 +314,17 @@ jobs:
       # mode as the import step. IMPORTANT: during the Gradle/IL2CPP stage
       # the editor log can stay silent for 10+ minutes while Gradle compiles
       # - that is normal. Only kill the editor when ALL signals go quiet.
+      #
+      # -quit is CRITICAL. Run #15 proved the build itself SUCCEEDS
+      # ("Android build succeeded: build/Android/CoffeeShop.apk (852861041
+      # bytes)") but WITHOUT -quit the editor stays alive in its normal
+      # editor loop after BuildAndroidAPK returns (startup indexing, a
+      # Licensing heartbeat every ~30 min). The heartbeat kept resetting the
+      # old watchdog, so the job burned 3 h to the step timeout and the
+      # finished APK died with the docker --rm container. -quit makes Unity
+      # exit as soon as the executeMethod returns, and AndroidBuildScript
+      # additionally calls EditorApplication.Exit(0/1) itself - two
+      # independent guarantees of a clean exit and a correct exit code.
       # -------------------------------------------------------------------
       - name: Build Android APK
         timeout-minutes: 180
@@ -361,6 +383,7 @@ jobs:
                 -buildTarget Android \
                 -refreshImportMode InProcess \
                 -executeMethod CoffeeShop.EditorTools.AndroidBuildScript.BuildAndroidAPK \
+                -quit \
                 -logFile /project/unity-ci-build.log &
               UPID=$!
               START=$SECONDS
@@ -374,7 +397,13 @@ jobs:
                 LINE="$(tail -n 1 /project/unity-ci-build.log 2>/dev/null | tr -d "\r" | cut -c1-140)"
                 CPUT=$(awk "\$2 ~ /Unity|java|gradle|dotnet|ILPP|ilpp/ { s += \$14 + \$15 } END { print s + 0 }" /proc/[0-9]*/stat 2>/dev/null || true)
                 BSZ=$(du -sk /project/build /project/Temp /project/Library/Bee 2>/dev/null | awk "{ s += \$1 } END { print s + 0 }" || true)
-                if [ "$SIZE" != "$LASTSIZE" ] || [ "$CPUT" != "$LASTCPUT" ] || [ "$BSZ" != "$LASTBSZ" ]; then
+                # Meaningful-delta rule: an idle editor still emits a Licensing
+                # heartbeat (~5 CPU jiffies per 30 s) and a few log bytes;
+                # run #15 proved that counting ANY change as progress lets a
+                # finished-but-not-exited editor burn the whole step timeout.
+                # Only real work (>=1 KB log growth, >=20 CPU jiffies or >=1 MB
+                # build-disk growth per 30 s) resets the stall counter.
+                if [ $((SIZE - LASTSIZE)) -ge 1000 ] || [ $((CPUT - LASTCPUT)) -ge 20 ] || [ $((BSZ - LASTBSZ)) -ge 1024 ]; then
                   STALL=0
                 else
                   STALL=$((STALL + 30))
@@ -384,8 +413,8 @@ jobs:
                 LASTBSZ=$BSZ
                 TOP="$(ps -eo pcpu,comm --sort=-pcpu --no-headers 2>/dev/null | head -n 1 | awk "{ printf \"%s %s%%\", \$2, \$1 }" || true)"
                 echo "[build $(( (SECONDS - START) / 60 ))m] log=${SIZE}B cpu=${CPUT}j disk=${BSZ}KB stall=${STALL}s top: ${TOP:-?} | ${LINE:-<no output yet>}"
-                if [ "$STALL" -ge 600 ]; then
-                  echo "##[error]No liveness signal (log, CPU, disk) for 10 minutes - the editor is stuck."
+                if [ "$STALL" -ge 900 ]; then
+                  echo "##[error]No meaningful liveness signal (log, CPU, disk) for 15 minutes - the editor is stuck."
                   echo "--- last 40 lines of the editor log:"
                   tail -n 40 /project/unity-ci-build.log 2>/dev/null || true
                   echo "--- import worker logs (Logs/):"
