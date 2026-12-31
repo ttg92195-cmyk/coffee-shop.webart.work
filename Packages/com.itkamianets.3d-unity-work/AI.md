@@ -19,3 +19,4 @@
 
 - A `Wait` step is pressed once. Pressing again does not stop it.
 - Only `Timing` steps have a good part that costs quality.
+- `Watch` needs `When`, and `Choose` keeps the order of its options and has no right one: never read `Question.Right` there.

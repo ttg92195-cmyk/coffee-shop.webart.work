@@ -1,3 +1,4 @@
+using ITKamianets.Engine.Journal;
 using System.Collections.Generic;
 using System.Linq;
 using ITKamianets.Engine.Service;
@@ -26,17 +27,19 @@ namespace WebArtWork.CoffeeShop.Tests
 			public void ReviewWritten(Review review) => Reviews.Add(review);
 			public void Posted(SocialPost post) => Posts.Add(post);
 			public void Failed(ITKamianets.Engine.Journal.Activity activity, bool recorded) { }
+			public void Delivered(ITKamianets.Engine.Stock.Delivery delivery) { }
 			public void DayEnded(Ledger day) { }
+			public void Happened(Activity activity) { }
 			public void ShopClosed(string reason) { }
 		}
 
 		static Business NewShop(params string[] team)
 		{
 			var business = new Business(new BusinessState { Cash = 500000 });
-			business.BuySoftware(SoftwareIds.Pos);
+			business.ChoosePlan(PlanIds.Start);
 			business.UseInterior(InteriorIds.Cozy);
 			business.OpenShop();
-			foreach (var role in team) Assert.IsNull(business.Hire(business.Candidates(role)[0]));
+			foreach (var role in team) Crew.Hire(business, role);
 			return business;
 		}
 
@@ -47,7 +50,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(25, Timings.Espresso.From);
 			Assert.AreEqual(30, Timings.Espresso.To);
 			// No machine keeps the player longer than a guest waits.
-			foreach (var time in new[] { Timings.Tea, Timings.Brownies, Timings.CappuccinoMilk, Timings.Grind }) Assert.Less(time.GoodAfter, 15);
+			foreach (var time in new[] { Timings.Tea, Timings.Pancakes, Timings.Warm, Timings.CappuccinoMilk, Timings.Grind }) Assert.Less(time.GoodAfter, 15);
 		}
 
 		[Test]
@@ -153,7 +156,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				var watcher = new Watcher();
 				business.Advance(1, watcher);
 				if (!busy || business.Idle.Count > 0) continue;
-				Assert.IsFalse(watcher.Reviews.Any(r => (r.Reason == ReasonIds.Queue || r.Reason == ReasonIds.Wait) && r.StaffId != null));
+				Assert.IsFalse(watcher.Reviews.Any(r => (r.Reason == ReasonIds.Queue || r.Reason == ReasonIds.Wait) && r.StaffId != null && r.StaffId != Business.OwnerId));
 			}
 			var last = new Dictionary<string, string>();
 			foreach (var review in business.State.Reviews.Latest)
@@ -186,7 +189,11 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = NewShop(RoleIds.Barista);
 			var barista = business.State.Team[0];
 			var chance = business.PauseChance(barista);
-			business.Hire(business.Candidates(RoleIds.Manager)[0]);
+			Crew.Hire(business, RoleIds.Manager);
+			// Managers are free on Monday.
+			Assert.AreEqual(chance, business.PauseChance(barista));
+			business.Advance(Business.DayTicks * 3);
+			barista.Mood = Business.GoodMood;
 			Assert.Less(business.PauseChance(barista), chance);
 		}
 
@@ -204,15 +211,15 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[Test]
-		public void Specialist_PostsOnceADayAndFollowersGrow()
+		public void Specialist_PostsAsOftenAsTheOwnerSaysAndFollowersGrow()
 		{
 			var business = NewShop(RoleIds.Marketing);
 			var watcher = new Watcher();
 			var followers = business.State.Page.Followers;
 			business.Advance(Business.DayTicks * 20, watcher);
-			Assert.That(watcher.Posts.Count, Is.InRange(16, 20));
+			Assert.That(watcher.Posts.Count, Is.InRange(10, 13));
 			Assert.AreEqual(business.State.Team[0].Id, watcher.Posts[0].AuthorId);
-			Assert.Greater(business.State.Page.Followers, followers + 40);
+			Assert.Greater(business.State.Page.Followers, followers + 20);
 			Assert.AreEqual(1 + watcher.Posts.Count, business.State.Page.Published, "and the first post says that the shop is open");
 		}
 
@@ -220,6 +227,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void PlayersPost_GoesToThePageWithItsPhotoAndText()
 		{
 			var business = NewShop();
+			// A post before 10:00 waits for the time when people look.
+			business.Advance(Business.DayTicks + 121);
 			business.StartShift(RoleIds.Marketing);
 			business.Draft = new PostDraft { Subject = "Display", Text = SocialTexts.Posts[2].Wrong1, View = new[] { 1f, 2f, 3f, 4f, 5f, 6f } };
 			var post = business.FinishWork(0.3).Post;
@@ -235,7 +244,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = NewShop(Catalog.Roles.Select(r => r.Id).ToArray());
 			business.Advance(Business.DayTicks * 400);
-			Assert.Less(JsonConvert.SerializeObject(business.State).Length, 60000);
+			// 60000 before there were receipts. The last 200 of them are about 28000: real till software needs them after a pause.
+			Assert.Less(JsonConvert.SerializeObject(business.State).Length, 100000);
 		}
 
 		[Test]

@@ -1,6 +1,6 @@
 {
   "name": "com.itkamianets.3d-unity-work",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "displayName": "Unity Work",
   "description": "Hands-on tasks for people at work: a task is a list of steps (press, stop in time, hold, wait, answer, count change, photo, recipe) that is judged from 0 to 1, with real durations next to game durations, and help that fades as the player learns.",
   "unity": "6000.7",

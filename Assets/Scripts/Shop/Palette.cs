@@ -25,7 +25,9 @@ namespace WebArtWork.CoffeeShop
 		public static readonly Color Leaf = Hex(0x4E8B57);
 		public static readonly Color LeafDark = Hex(0x35683F);
 		public static readonly Color Pavement = Hex(0xCBBFAE);
-		public static readonly Color Grass = Hex(0x8FB07A);
+		public static readonly Color Grass = Hex(0x86A65C);
+		public static readonly Color GrassDark = Hex(0x5B7F3C);
+		public static readonly Color GrassDry = Hex(0xC2B678);
 		public static readonly Color Road = Hex(0x5C6068);
 		public static readonly Color Steel = Hex(0xB9BEC2);
 

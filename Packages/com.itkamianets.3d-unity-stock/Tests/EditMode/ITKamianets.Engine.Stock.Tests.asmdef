@@ -1,0 +1,24 @@
+{
+  "name": "ITKamianets.Engine.Stock.Tests",
+  "rootNamespace": "ITKamianets.Engine.Stock",
+  "references": [
+    "ITKamianets.Engine.Stock",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,14 @@
+{
+  "name": "ITKamianets.Engine.Till",
+  "rootNamespace": "ITKamianets.Engine.Till",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

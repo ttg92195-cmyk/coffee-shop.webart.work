@@ -22,6 +22,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 		public static void Begin()
 		{
 			Meshes.Clear();
+			_lawn = _blades = null;
 			GrayboxBuilder.EnsureFolder(Folder);
 			GrayboxBuilder.EnsureFolder(MaterialFolder);
 			if (AssetDatabase.LoadAssetAtPath<Mesh>(MeshPath) != null) AssetDatabase.DeleteAsset(MeshPath);
@@ -123,6 +124,91 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			return mesh;
 		}
 
+		static Mesh Keep(string key, Mesh mesh)
+		{
+			mesh.RecalculateBounds();
+			if (Meshes.Count == 0) AssetDatabase.CreateAsset(mesh, MeshPath);
+			else AssetDatabase.AddObjectToAsset(mesh, MeshPath);
+			return Meshes[key] = mesh;
+		}
+
+		// ---- Grass ----
+
+		/// <summary>A square with short blades in small bunches, a few triangles each.</summary>
+		public static Mesh GrassSquare(int kind, float size)
+		{
+			var key = "Grass " + kind;
+			if (Meshes.TryGetValue(key, out var mesh)) return mesh;
+			var random = new System.Random(100 + kind);
+			float Next(float from, float to) => Mathf.Lerp(from, to, (float)random.NextDouble());
+			var blades = new BladeMesh();
+			for (var bunch = 0; bunch < 46; bunch++)
+			{
+				var middle = new Vector3(Next(-0.5f, 0.5f) * size, 0f, Next(-0.5f, 0.5f) * size);
+				var shade = Next(0f, 0.7f);
+				for (var i = 0; i < 6; i++)
+					blades.Add(middle + new Vector3(Next(-0.09f, 0.09f), 0f, Next(-0.09f, 0.09f)), Next(0f, 360f), Next(0.09f, 0.19f), Next(0.03f, 0.05f), Next(0.02f, 0.09f), shade, false);
+			}
+			return Keep(key, blades.ToMesh(key));
+		}
+
+		/// <summary>One tall bunch with dry tips.</summary>
+		public static Mesh GrassTuft(int kind)
+		{
+			var key = "Tuft " + kind;
+			if (Meshes.TryGetValue(key, out var mesh)) return mesh;
+			var random = new System.Random(200 + kind);
+			float Next(float from, float to) => Mathf.Lerp(from, to, (float)random.NextDouble());
+			var blades = new BladeMesh();
+			for (var i = 0; i < 22; i++)
+			{
+				var yaw = Next(0f, 360f);
+				blades.Add(Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0f, Next(0f, 0.1f)), yaw, Next(0.22f, 0.46f), Next(0.03f, 0.045f), Next(0.06f, 0.24f), Next(0.45f, 1f), true);
+			}
+			return Keep(key, blades.ToMesh(key));
+		}
+
+		/// <summary>Blades bend to where they look. The light falls on them as on the ground, so a lawn is not full of dark specks.</summary>
+		sealed class BladeMesh
+		{
+			readonly List<Vector3> _vertices = new List<Vector3>(), _normals = new List<Vector3>();
+			readonly List<Vector2> _uv = new List<Vector2>();
+			readonly List<int> _triangles = new List<int>();
+
+			public void Add(Vector3 root, float yaw, float height, float width, float bend, float shade, bool curved)
+			{
+				var turn = Quaternion.Euler(0f, yaw, 0f);
+				var start = _vertices.Count;
+				void Point(float side, float up, float forward)
+				{
+					_vertices.Add(root + turn * new Vector3(side * width * 0.5f, up * height, forward * bend));
+					_normals.Add((Vector3.up + turn * new Vector3(0f, 0f, 0.25f)).normalized);
+					_uv.Add(new Vector2(Mathf.Lerp(0.02f, 0.98f, shade), Mathf.Lerp(0.02f, 0.98f, up)));
+				}
+				Point(-1f, 0f, 0f);
+				Point(1f, 0f, 0f);
+				if (curved)
+				{
+					Point(-0.8f, 0.6f, 0.35f);
+					Point(0.8f, 0.6f, 0.35f);
+					_triangles.AddRange(new[] { start, start + 2, start + 1, start + 1, start + 2, start + 3 });
+				}
+				Point(0f, 1f, 1f);
+				var tip = _vertices.Count - 1;
+				_triangles.AddRange(new[] { tip - 2, tip, tip - 1 });
+			}
+
+			public Mesh ToMesh(string name)
+			{
+				var mesh = new Mesh { name = name };
+				mesh.SetVertices(_vertices);
+				mesh.SetNormals(_normals);
+				mesh.SetUVs(0, _uv);
+				mesh.SetTriangles(_triangles, 0);
+				return mesh;
+			}
+		}
+
 		static float[] Cuts(float half, float radius) => new[] { -half, -half + radius * 0.35f, -half + radius, half - radius, half - radius * 0.35f, half };
 
 		// ---- Drawn textures ----
@@ -131,6 +217,51 @@ namespace WebArtWork.CoffeeShop.EditorTools
 		{
 			var texture = Draw("Floor-" + look.FloorKind + "-" + ColorUtility.ToHtmlStringRGB(look.Floor), (x, y, random) => FloorPixel(look, x, y));
 			return Textured("Floor-" + (look.Id == "" ? "bare" : look.Id), texture, new Vector2(width / 4f, depth / 4f), look.FloorKind == FloorKind.Terrazzo ? 0.42f : 0.25f);
+		}
+
+		/// <summary>The ground of a lawn, one picture for every five metres.</summary>
+		public static Material Lawn() => _lawn != null ? _lawn : _lawn = Textured("Lawn", Draw("Lawn", LawnPixel), Vector2.one / 5f, 0.04f);
+
+		/// <summary>The same ground with thin snow: white in patches, green between them.</summary>
+		public static Material SnowyLawn() => Textured("LawnSnow", Draw("LawnSnow", (x, y, random) =>
+		{
+			var snow = 0.55f * Smooth(x + 17, y + 60, 128) + 0.3f * Smooth(x + 80, y + 5, 32) + 0.15f * Smooth(x, y + 33, 8);
+			return Color.Lerp(LawnPixel(x, y, random), Color.white * 0.97f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.64f, snow)));
+		}), Vector2.one / 5f, 0.04f);
+
+		static Color LawnPixel(int x, int y, System.Random random)
+		{
+			// Large and small patches; both wrap, so the picture repeats without a seam.
+			var patch = 0.6f * Smooth(x, y, 128) + 0.4f * Smooth(x + 40, y + 90, 32);
+			return Color.Lerp(Palette.GrassDark, Palette.Grass, patch) * (0.84f + 0.3f * (float)random.NextDouble());
+		}
+
+		/// <summary>Dark at the root and light at the tip; from left to right the blades get drier.</summary>
+		public static Material GrassBlades()
+		{
+			if (_blades != null) return _blades;
+			_blades = Textured("GrassBlades", Draw("GrassBlades", (x, y, random) =>
+			{
+				float dry = x / 511f, up = y / 511f;
+				return Color.Lerp(Color.Lerp(Palette.GrassDark * 0.85f, Palette.GrassDark, dry), Color.Lerp(Palette.Grass, Palette.GrassDry, dry), up);
+			}), Vector2.one, 0.04f);
+			// Both sides of a blade.
+			_blades.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+			_blades.enableInstancing = true;
+			return _blades;
+		}
+
+		static Material _lawn, _blades;
+
+		/// <summary>Noise that is soft between the points of a grid and wraps at the edge of a picture.</summary>
+		static float Smooth(int x, int y, int cell)
+		{
+			var cells = 512 / cell;
+			x %= 512;
+			y %= 512;
+			float Point(int i, int j) => Hash((x / cell + i) % cells + cell, (y / cell + j) % cells + cell);
+			float u = Mathf.SmoothStep(0f, 1f, x % cell / (float)cell), v = Mathf.SmoothStep(0f, 1f, y % cell / (float)cell);
+			return Mathf.Lerp(Mathf.Lerp(Point(0, 0), Point(1, 0), u), Mathf.Lerp(Point(0, 1), Point(1, 1), u), v);
 		}
 
 		public static Material Bricks(InteriorLook look, float width, float height)

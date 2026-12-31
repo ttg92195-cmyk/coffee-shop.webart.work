@@ -1,7 +1,7 @@
 {
 	"name": "WebArtWork.CoffeeShop.Tests.EditMode",
 	"rootNamespace": "WebArtWork.CoffeeShop.Tests",
-	"references": ["WebArtWork.CoffeeShop", "ITKamianets.Engine.Work", "ITKamianets.Engine.Service", "ITKamianets.Engine.Social", "ITKamianets.Engine.Journal", "ITKamianets.Engine.Journal.UI", "ITKamianets.Engine.Save", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+	"references": ["WebArtWork.CoffeeShop", "ITKamianets.Engine.Work", "ITKamianets.Engine.Service", "ITKamianets.Engine.Social", "ITKamianets.Engine.Journal", "ITKamianets.Engine.Stock", "ITKamianets.Engine.Till", "ITKamianets.Engine.Journal.UI", "ITKamianets.Engine.Save", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
 	"includePlatforms": ["Editor"],
 	"overrideReferences": true,
 	"precompiledReferences": ["nunit.framework.dll", "Newtonsoft.Json.dll"],

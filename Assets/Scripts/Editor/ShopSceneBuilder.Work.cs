@@ -50,6 +50,11 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			Place(Spot.Beans, -0.3f, 0.78f, BackZ, BackStand);
 			Place(Spot.Milk, 0.65f, 0.78f, BackZ, BackStand);
 			Place(Spot.CupStock, 1.6f, 0.78f, BackZ, BackStand);
+			Sweets(work);
+			Place(Spot.IceCream, -0.35f, 1.16f, BackZ, BackStand);
+			Place(Spot.Pastries, 0.35f, 1.12f, BackZ, BackStand);
+			Place(Spot.Cake, 1.0f, 1.12f, BackZ, BackStand);
+			Place(Spot.Cream, 1.6f, 1.14f, BackZ, BackStand);
 
 			// ---- Cleaning, the shift board and the desks ----
 			CleaningCorner(work);
@@ -221,6 +226,32 @@ namespace WebArtWork.CoffeeShop.EditorTools
 				return place;
 			});
 			return beans;
+		}
+
+		/// <summary>On the top board: what the pastry cook finishes.</summary>
+		static void Sweets(Transform work)
+		{
+			const float top = 1.025f;
+			var ice = ShapeKit.Group(work, "IceCream", new Vector3(-0.35f, top, BackZ), 0f, "props/ice-cream");
+			ShapeKit.Soft(ice, "Tub", new Vector3(0f, 0.08f, 0f), new Vector3(0.36f, 0.16f, 0.26f), Palette.Steel, 0.02f, 0.5f);
+			for (var i = 0; i < 3; i++) ShapeKit.Ball(ice, "Scoop", new Vector3(-0.11f + i * 0.11f, 0.17f, -0.02f), new Vector3(0.11f, 0.1f, 0.13f), new[] { Palette.Cream, Palette.Terracotta, Palette.Amber }[i]);
+			var pastries = ShapeKit.Group(work, "Pastries", new Vector3(0.35f, top, BackZ), 0f, "props/croissants");
+			ShapeKit.Soft(pastries, "Tray", new Vector3(0f, 0.015f, 0f), new Vector3(0.44f, 0.03f, 0.3f), Palette.Steel, 0.01f, 0.5f);
+			for (var i = 0; i < 6; i++)
+			{
+				var croissant = ShapeKit.Ball(pastries, "Croissant", new Vector3(-0.14f + i % 3 * 0.14f, 0.065f, i / 3 * 0.13f - 0.065f), new Vector3(0.12f, 0.07f, 0.075f), Palette.Amber);
+				croissant.transform.localRotation = Quaternion.Euler(0f, i * 37f, 0f);
+			}
+			var cake = ShapeKit.Group(work, "Cake", new Vector3(1.0f, top, BackZ), 0f, "props/cake");
+			ShapeKit.Round(cake, "Plate", new Vector3(0f, 0.01f, 0f), 0.36f, 0.02f, Palette.Cream);
+			ShapeKit.Round(cake, "Base", new Vector3(0f, 0.04f, 0f), 0.3f, 0.04f, Palette.Amber);
+			ShapeKit.Round(cake, "Cheese", new Vector3(0f, 0.1f, 0f), 0.29f, 0.08f, Palette.Oat);
+			var cream = ShapeKit.Group(work, "Cream", new Vector3(1.6f, top, BackZ), 0f, "props/cream");
+			for (var i = 0; i < 3; i++)
+			{
+				ShapeKit.Round(cream, "Jar", new Vector3(-0.13f + i * 0.13f, 0.08f, 0f), 0.11f, 0.16f, new[] { Palette.Cream, Palette.Danger, Palette.Terracotta }[i]);
+				ShapeKit.Round(cream, "Lid", new Vector3(-0.13f + i * 0.13f, 0.17f, 0f), 0.115f, 0.025f, Palette.Brand);
+			}
 		}
 
 		static void CleaningCorner(Transform work)

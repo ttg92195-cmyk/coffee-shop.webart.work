@@ -20,6 +20,8 @@ namespace ITKamianets.Engine.Journal
 		public double Money;
 		/// <summary>How many: sales, desserts, cups; 0 when it does not matter.</summary>
 		public int Count;
+		/// <summary>The id of the goods it is about; null when it is not about goods.</summary>
+		public string ItemId;
 		/// <summary>Who it is about. The name stays readable after the person left.</summary>
 		public string PersonId;
 		public string PersonName;
@@ -28,6 +30,15 @@ namespace ITKamianets.Engine.Journal
 		public long About;
 		/// <summary>Somebody dealt with it.</summary>
 		public bool Handled;
+
+		// What does not matter is not written, so a save stays small.
+		public bool ShouldSerializeCount() => Count != 0;
+		public bool ShouldSerializeItemId() => ItemId != null;
+		public bool ShouldSerializePersonId() => PersonId != null;
+		public bool ShouldSerializePersonName() => PersonName != null;
+		public bool ShouldSerializeRoleId() => RoleId != null;
+		public bool ShouldSerializeAbout() => About != 0;
+		public bool ShouldSerializeHandled() => Handled;
 	}
 
 	/// <summary>All failures of one kind since the start.</summary>

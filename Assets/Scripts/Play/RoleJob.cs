@@ -11,6 +11,12 @@ namespace WebArtWork.CoffeeShop
 		Beans, Milk, CupStock,
 		AccountantDesk, MarketingDesk, PurchasingDesk,
 		Cleaning, ShiftBoard, Guest, Stain, Table, Sign,
+		/// <summary>The two places of a guest move with the queue: <see cref="RolePlay"/> makes them, no room has them.</summary>
+		Queue, Pickup,
+		/// <summary>Also made by <see cref="RolePlay"/>: the shelf for orders from the phone, the door, and the phone itself, which is everywhere.</summary>
+		Shelf, Exit, Phone,
+		/// <summary>What the pastry cook finishes: on the top board of the stock shelf.</summary>
+		IceCream, Pastries, Cake, Cream,
 	}
 
 	/// <summary>What the player holds.</summary>
@@ -22,6 +28,15 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>In the hand while this step waits to be done.</summary>
 		public Item Hand;
 		public ShopSound Sound = ShopSound.Click;
+		/// <summary>What the other person says now; it stands above their head.</summary>
+		public string Says;
+		/// <summary>A question that comes by itself, because somebody asks it or the phone is in the hand already.</summary>
+		public bool Opens;
+		/// <summary>The question is a page of the program, on the phone or at a desk; the texts on the right of its rows, and what is in the order so far.</summary>
+		public bool InApp;
+		public string[] Prices;
+		public string Cart;
+		public bool Anywhere => Spot == Spot.Phone;
 	}
 
 	/// <summary>The work of one role in this shop. How steps run is in 3d-unity-work; what a finished task brings is decided by <see cref="Business"/>.</summary>
@@ -46,6 +61,7 @@ namespace WebArtWork.CoffeeShop
 		public override void Update(double seconds)
 		{
 			base.Update(seconds);
+			if (Step != null && Step.Opens && !Asking && !Showing) Press(Step.Spot);
 			// Nobody is angry at the player while a colleague shows the work or the guest is still on the way.
 			Business.GuestIsCalm = Showing || Step == null;
 		}
@@ -57,6 +73,8 @@ namespace WebArtWork.CoffeeShop
 			Finished?.Invoke(result);
 			return true;
 		}
+
+		protected void Report(WorkResult result) => Finished?.Invoke(result);
 
 		protected JobStep Add(StepKind kind, Spot spot, string text, Item hand, ShopSound sound = ShopSound.Click)
 		{

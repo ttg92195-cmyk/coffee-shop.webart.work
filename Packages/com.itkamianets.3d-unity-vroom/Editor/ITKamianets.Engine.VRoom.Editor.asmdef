@@ -1,0 +1,14 @@
+{
+	"name": "ITKamianets.Engine.VRoom.Editor",
+	"rootNamespace": "ITKamianets.Engine.VRoom.EditorTools",
+	"references": ["ITKamianets.Engine.VRoom"],
+	"includePlatforms": ["Editor"],
+	"excludePlatforms": [],
+	"allowUnsafeCode": false,
+	"overrideReferences": false,
+	"precompiledReferences": [],
+	"autoReferenced": false,
+	"defineConstraints": [],
+	"versionDefines": [],
+	"noEngineReferences": false
+}

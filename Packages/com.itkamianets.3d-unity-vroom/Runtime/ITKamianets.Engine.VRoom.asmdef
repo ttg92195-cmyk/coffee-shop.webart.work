@@ -1,0 +1,14 @@
+{
+	"name": "ITKamianets.Engine.VRoom",
+	"rootNamespace": "ITKamianets.Engine.VRoom",
+	"references": ["glTFast"],
+	"includePlatforms": [],
+	"excludePlatforms": [],
+	"allowUnsafeCode": false,
+	"overrideReferences": true,
+	"precompiledReferences": ["Newtonsoft.Json.dll"],
+	"autoReferenced": true,
+	"defineConstraints": [],
+	"versionDefines": [],
+	"noEngineReferences": false
+}

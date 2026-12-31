@@ -19,7 +19,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			_kit = kit;
 			_game = game;
-			_view = new JournalView(this, new JournalColours { Card = Palette.Oat, Ink = Palette.Ink, Muted = Palette.Muted, Good = Palette.Good, Bad = Palette.Danger });
+			_view = new JournalView(this, new JournalColours { Card = Color.white, Ink = CrmLook.Ink, Muted = CrmLook.Muted, Good = Palette.Good, Bad = CrmLook.Danger });
 			_view.Pressed = _game.HandleFailure;
 		}
 
@@ -40,7 +40,7 @@ namespace WebArtWork.CoffeeShop
 			var journal = Business.State.Journal;
 			var content = new JournalContent { OnlyFailures = Say.It("Only failures"), Everything = Say.It("Everything"), Empty = Say.It("Nothing is recorded yet.") };
 			var blind = Business.BlindSpot(out var missing);
-			if (blind != null) content.Note = Say.It("{0} disappeared and no program knows why. This one would record it: {1}.", UiKit.Money(missing), Say.It(blind.Name));
+			if (blind != null) content.Note = Say.It("{0} disappeared and nobody knows why. This plan would record it: {1}.", UiKit.Money(missing), blind.FullName);
 			for (var i = journal.Latest.Count - 1; i >= 0; i--)
 			{
 				var activity = journal.Latest[i];
@@ -66,16 +66,18 @@ namespace WebArtWork.CoffeeShop
 		static string About(Activity activity)
 		{
 			var app = Say.It(Catalog.Software(activity.App)?.Name ?? activity.App);
+			var receipt = JournalTexts.Receipt(activity);
+			if (receipt != null) app += ", " + receipt;
 			if (activity.PersonId == null) return app;
 			var name = activity.PersonId == Business.OwnerId ? Say.It("you") : Say.It(activity.PersonName);
 			var role = Catalog.Role(activity.RoleId);
 			return app + ". " + (role == null ? name : name + " (" + Say.It(role.Name) + ")");
 		}
 
-		static string When(long tick)
+		string When(long tick)
 		{
 			var minutes = Math.Min(tick % Business.DayTicks, Business.OpenTicks);
-			return Say.It("Day {0}", tick / Business.DayTicks + 1) + ", " + UiKit.Clock(Business.OpeningHour + minutes / 60.0);
+			return _game.Business.Written(tick / Business.DayTicks + 1) + ", " + UiKit.Clock(Business.OpeningHour + minutes / 60.0);
 		}
 
 		RectTransform IJournalSkin.Card(string name, Transform parent, float x, float y, float width, float height, Color colour, float corner) =>

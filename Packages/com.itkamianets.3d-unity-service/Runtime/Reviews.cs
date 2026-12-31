@@ -19,6 +19,13 @@ namespace ITKamianets.Engine.Service
 		/// <summary>Kept, so the review stays readable after the person left.</summary>
 		public string StaffName;
 		public string RoleId;
+		/// <summary>The name of somebody the business knows; null for a stranger.</summary>
+		public string Guest;
+		public bool ShouldSerializeGuest() => Guest != null;
+		public bool ShouldSerializeStaffId() => StaffId != null;
+		public bool ShouldSerializeStaffName() => StaffName != null;
+		public bool ShouldSerializeRoleId() => RoleId != null;
+		public bool ShouldSerializeAnswered() => Answered;
 		/// <summary>The owner answered it.</summary>
 		public bool Answered;
 

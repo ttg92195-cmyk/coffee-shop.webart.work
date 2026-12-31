@@ -14,6 +14,7 @@ namespace ITKamianets.Engine.Work
 		protected readonly Random Random;
 		readonly List<TStep> _steps = new List<TStep>();
 		readonly Dictionary<TPlace, int> _bowl = new Dictionary<TPlace, int>();
+		readonly List<string> _entered = new List<string>();
 		double _sum;
 		int _marks;
 		double _all;
@@ -45,6 +46,8 @@ namespace ITKamianets.Engine.Work
 		public bool Asking { get; private set; }
 		/// <summary>Money counted out so far.</summary>
 		public int Paid { get; private set; }
+		/// <summary>What was entered so far, in the order of the presses.</summary>
+		public IReadOnlyList<string> Entered => _entered;
 		public int Done { get; private set; }
 		public double AverageQuality => Done == 0 ? 0 : _all / Done;
 
@@ -101,6 +104,22 @@ namespace ITKamianets.Engine.Work
 			return step;
 		}
 
+		/// <summary>A question of taste. The options stay in this order; <see cref="OnAnswer"/> hears which one it was.</summary>
+		protected TStep Choose(TPlace spot, string text, string title, string question, params string[] options)
+		{
+			var step = Add(StepKind.Choose, spot, text);
+			step.Question = new WorkQuestion { Title = title, Text = question, Options = options };
+			return step;
+		}
+
+		/// <summary>Goes on by itself when something happened in the game.</summary>
+		protected TStep Watch(TPlace spot, string text, Func<bool> when)
+		{
+			var step = Add(StepKind.Watch, spot, text);
+			step.When = when;
+			return step;
+		}
+
 		protected T Pick<T>(IReadOnlyList<T> list) => list[Random.Next(list.Count)];
 
 		// ---- What the player does ----
@@ -118,6 +137,11 @@ namespace ITKamianets.Engine.Work
 				return;
 			}
 			if (Showing) Active();
+			if (Step.Kind == StepKind.Watch)
+			{
+				if (Step.When()) Next();
+				return;
+			}
 			if (!Running) return;
 			Active();
 			Progress += seconds / Step.Seconds;
@@ -156,8 +180,10 @@ namespace ITKamianets.Engine.Work
 				case StepKind.Timing:
 				case StepKind.Wait: Running = true; Progress = 0; break;
 				case StepKind.Photo: Mark(aim, aim > 0.8 ? "Great photo!" : aim > 0.5 ? "Good photo" : "A bit off centre"); Next(); break;
-				case StepKind.Ask: Asking = true; break;
+				case StepKind.Ask:
+				case StepKind.Choose: Asking = true; break;
 				case StepKind.Change: Asking = true; Paid = 0; break;
+				case StepKind.Enter: Asking = true; _entered.Clear(); break;
 				case StepKind.Recipe: Put(spot); break;
 			}
 		}
@@ -199,8 +225,14 @@ namespace ITKamianets.Engine.Work
 		public void Answer(int option)
 		{
 			var step = Step;
-			if (!Asking || step.Kind != StepKind.Ask) return;
+			if (!Asking || (step.Kind != StepKind.Ask && step.Kind != StepKind.Choose)) return;
 			Active();
+			if (step.Kind == StepKind.Choose)
+			{
+				OnAnswer(option, true);
+				Next();
+				return;
+			}
 			var right = option == step.Question.Right;
 			Mark(right ? 1 : WrongAnswer, right ? "Right!" : step.Question.Why ?? string.Format(Translate("No: {0}"), step.Question.Options[step.Question.Right]));
 			OnAnswer(option, right);
@@ -220,6 +252,33 @@ namespace ITKamianets.Engine.Work
 			if (!Asking || step.Kind != StepKind.Change) return;
 			Active();
 			Mark(Paid == step.Change ? 1 : WrongAnswer, Paid == step.Change ? "Right!" : string.Format(Translate("The change was {0}"), Money(step.Change)));
+			Next();
+		}
+
+		/// <summary>Adds one piece to the order on the screen.</summary>
+		public void Enter(string id)
+		{
+			if (!Asking || Step.Kind != StepKind.Enter) return;
+			Active();
+			_entered.Add(id);
+		}
+
+		/// <summary>Takes one piece back.</summary>
+		public void TakeBack(string id)
+		{
+			Active();
+			_entered.Remove(id);
+		}
+
+		/// <summary>The order is complete: right when nothing is missing and nothing is too much.</summary>
+		public void ConfirmEntered()
+		{
+			var step = Step;
+			if (!Asking || step.Kind != StepKind.Enter) return;
+			Active();
+			var right = _entered.Count == step.Wanted.Length;
+			foreach (var id in step.Wanted) right &= _entered.Contains(id);
+			Mark(right ? 1 : WrongAnswer, right ? "Right!" : step.Question?.Why ?? "That was not the order");
 			Next();
 		}
 
@@ -281,6 +340,7 @@ namespace ITKamianets.Engine.Work
 			_marks = 0;
 			Progress = 0;
 			Paid = 0;
+			_entered.Clear();
 			Running = Asking = Showing = false;
 			Note = "";
 			Skill = null;

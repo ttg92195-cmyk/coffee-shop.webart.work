@@ -11,7 +11,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		static Business NewShop(string interior = InteriorIds.Cozy)
 		{
 			var business = new Business(new BusinessState());
-			Assert.IsNull(business.BuySoftware(SoftwareIds.Pos));
+			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
 			Assert.IsNull(business.UseInterior(interior));
 			Assert.IsTrue(business.OpenShop());
 			return business;
@@ -19,40 +19,53 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		static void HireFullTeam(Business business)
 		{
+			// More than ten people are not allowed in tax group 2.
+			business.ChooseTaxGroup(3);
 			foreach (var role in Catalog.Roles)
 				while (business.WhyNotHire(role.Id) == null)
-					Assert.IsNull(business.Hire(business.Candidates(role.Id)[0]));
+					Crew.One(business, role.Id);
 		}
 
 		static string Json(Business business) => JsonConvert.SerializeObject(business.State);
 
 		[Test]
-		public void Roles_AreTheOnesOfEduDb()
+		public void Roles_AreTheOnesOfEduDbAndTheWaiter()
 		{
 			CollectionAssert.AreEqual(
-				new[] { "Barista", "Cashier", "Manager", "Pastry cook", "Purchasing manager", "Accountant", "Marketing specialist", "Cleaner" },
+				new[] { "Barista", "Cashier", "Manager", "Pastry cook", "Purchasing manager", "Accountant", "Marketing specialist", "Cleaner", "Waiter", "Chef" },
 				System.Linq.Enumerable.Select(Catalog.Roles, r => r.Name));
 		}
 
 		[Test]
-		public void Shop_NeedsAnInteriorAndATill()
+		public void Shop_NeedsAnInteriorAndAPlan()
 		{
 			var business = new Business(new BusinessState());
 			Assert.IsFalse(business.OpenShop());
 			business.UseInterior(InteriorIds.Cozy);
 			Assert.IsFalse(business.OpenShop());
-			business.BuySoftware(SoftwareIds.Pos);
+			business.ChoosePlan(PlanIds.Start);
 			Assert.IsTrue(business.OpenShop());
+		}
+
+		[Test]
+		public void ASaveWithSinglePrograms_GetsThePlanThatHasThem()
+		{
+			Business Old(params string[] programs) => new Business(new BusinessState { Software = new List<string>(programs) });
+			Assert.AreEqual(PlanIds.Start, Old(SoftwareIds.Pos).State.ProgramPlan);
+			Assert.AreEqual(PlanIds.Start, Old(SoftwareIds.Pos, SoftwareIds.Loyalty).State.ProgramPlan);
+			var stock = Old(SoftwareIds.Pos, SoftwareIds.Stock);
+			Assert.AreEqual(PlanIds.Pro, stock.State.ProgramPlan);
+			Assert.IsTrue(stock.HasSoftware(SoftwareIds.Accounting));
+			Assert.AreEqual(1290.0 / 30, stock.SoftwarePerDay, 0.001);
+			Assert.IsNull(new Business(new BusinessState()).State.ProgramPlan);
 		}
 
 		[Test]
 		public void FirstPurchases_CannotMakeOpeningImpossible()
 		{
 			var business = new Business(new BusinessState { Cash = 45000 });
-			Assert.IsNotNull(business.UseInterior(InteriorIds.Loft), "42 000 would leave too little for the till");
-			Assert.IsNotNull(business.BuySoftware(SoftwareIds.OnlineOrders));
-			Assert.IsNull(business.UseInterior(InteriorIds.Cozy));
-			Assert.IsNull(business.BuySoftware(SoftwareIds.Pos));
+			Assert.IsNull(business.UseInterior(InteriorIds.Loft));
+			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
 			Assert.IsTrue(business.OpenShop());
 		}
 
@@ -120,15 +133,17 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Books_Balance()
 		{
 			var business = NewShop();
-			var start = business.State.Cash;
+			business.State.Cash = 300000;
+			var start = business.Worth;
 			HireFullTeam(business);
-			business.Advance(Business.DayTicks * 20 + 100);
+			business.Advance(Business.DayTicks * 40 + 100);
 			var state = business.State;
-			Assert.AreEqual(start + state.Total.Profit, state.Cash, 0.01);
+			// Goods in the shop are paid for, but no cost yet.
+			Assert.AreEqual(start + state.Total.Profit, state.Cash + state.Drawer.Money + state.CardMoney + business.StockValue - business.Owed, 0.01);
 			Assert.AreEqual(state.Total.Arrived, state.Total.Served + state.Total.Lost + state.Queue);
-			Assert.AreEqual(20, state.Days.Count);
+			Assert.AreEqual(40, state.Days.Count);
 			Assert.AreEqual(1, state.Days[0].Day);
-			Assert.AreEqual(20, state.Days[19].Day);
+			Assert.AreEqual(40, state.Days[39].Day);
 		}
 
 		[Test]
@@ -149,12 +164,13 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var alone = NewShop();
 			var team = NewShop();
-			team.Hire(team.Candidates(RoleIds.Barista)[0]);
-			team.Hire(team.Candidates(RoleIds.Cashier)[0]);
-			alone.Advance(Business.DayTicks * 30);
-			team.Advance(Business.DayTicks * 30);
+			Crew.Hire(team, RoleIds.Barista);
+			Crew.Hire(team, RoleIds.Cashier);
+			// Nobody knows a new shop, so the first weeks only cost money.
+			alone.Advance(Business.DayTicks * 60);
+			team.Advance(Business.DayTicks * 60);
 			Assert.Greater(team.State.Rating, alone.State.Rating);
-			Assert.Greater(team.State.Cash, alone.State.Cash);
+			Assert.Greater(team.Worth, alone.Worth);
 		}
 
 		[Test]
@@ -164,7 +180,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var full = NewShop();
 			small.State.Cash = full.State.Cash = 300000;
 			full.UseInterior(InteriorIds.Garden);
-			foreach (var software in Catalog.SoftwareList) full.BuySoftware(software.Id);
+			full.ChoosePlan(PlanIds.Pro);
 			HireFullTeam(full);
 			small.Advance(Business.DayTicks * 40);
 			full.Advance(Business.DayTicks * 40);
@@ -180,7 +196,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				var business = NewShop();
 				business.State.Cash = 1000000;
 				business.UseInterior(InteriorIds.Garden);
-				foreach (var software in Catalog.SoftwareList) business.BuySoftware(software.Id);
+				business.ChoosePlan(PlanIds.Pro);
 				HireFullTeam(business);
 				without(business);
 				business.Advance(Business.DayTicks * 60);
@@ -191,8 +207,14 @@ namespace WebArtWork.CoffeeShop.Tests
 			var useless = new List<string>();
 			foreach (var role in Catalog.Roles)
 				if (Profit(b => b.State.Team.RemoveAll(e => e.RoleId == role.Id)) >= all) useless.Add(role.Name);
-			foreach (var software in Catalog.SoftwareList)
-				if (!software.Required && Profit(b => b.CancelSoftware(software.Id)) >= all) useless.Add(software.Name);
+			double With(string plan) => Profit(b =>
+			{
+				(b.State.ProgramPlan, b.State.ProgramUntil, b.State.SoftwareOwed) = (null, 0, 0);
+				Assert.IsNull(b.ChoosePlan(plan));
+			});
+			var start = With(PlanIds.Start);
+			if (start >= all) useless.Add(PlanIds.Pro);
+			if (With(PlanIds.Free) >= start) useless.Add(PlanIds.Start);
 			Assert.IsEmpty(useless, string.Join(", ", useless));
 		}
 
@@ -216,13 +238,13 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(Business.DayTicks * 60);
 			Assert.IsFalse(business.State.Open);
 			Assert.IsNotNull(business.State.ClosedReason);
-			var debt = business.State.Cash;
+			var debt = business.Worth;
 
 			business.State.Team.Clear();
 			Assert.IsTrue(business.OpenShop());
 			business.Advance(Business.DayTicks * 30);
 			Assert.IsTrue(business.State.Open);
-			Assert.Greater(business.State.Cash, debt);
+			Assert.Greater(business.Worth, debt);
 		}
 
 		[Test]
@@ -233,7 +255,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(3, first.Count);
 			Assert.AreEqual(first[0].Name, business.Candidates(RoleIds.Manager)[0].Name);
 			Assert.IsNull(business.Hire(first[0]));
-			Assert.IsNotNull(business.Hire(first[1]), "one manager is enough");
+			Assert.IsNull(business.Hire(first[1]), "Two people share a place, because nobody works seven days");
+			Assert.IsNotNull(business.Hire(first[2]), "Three are too many");
 			Assert.IsTrue(business.LetGo(first[0].Id));
 			Assert.IsFalse(business.LetGo(first[0].Id));
 		}
@@ -249,7 +272,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(8, report.Away.TotalHours, 0.001);
 			Assert.AreEqual(38, report.Days);
 			Assert.AreEqual(before, report.CashBefore);
-			Assert.AreEqual(report.CashAfter - report.CashBefore, report.Result.Profit, 0.01);
+			Assert.AreEqual(report.WorthAfter - report.WorthBefore, report.Result.Profit, 0.01);
 			Assert.Greater(report.Result.Served, 0);
 		}
 
@@ -274,8 +297,8 @@ namespace WebArtWork.CoffeeShop.Tests
 				var business = NewShop();
 				HireFullTeam(business);
 				business.Advance(5000);
-				Assert.IsTrue(new BusinessSave(folder).Write(business.State));
-				var loaded = new BusinessSave(folder).LoadOrNew();
+				Assert.IsTrue(new BusinessSave(folder).Write(new Company(business.State).State));
+				var loaded = new BusinessSave(folder).LoadOrNew().Shops[0];
 				Assert.AreEqual(Json(business), JsonConvert.SerializeObject(loaded));
 			}
 			finally

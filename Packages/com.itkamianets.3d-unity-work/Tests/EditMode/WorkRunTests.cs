@@ -30,6 +30,48 @@ namespace ITKamianets.Engine.Work.Tests
 			}
 		}
 
+		sealed class Guest : WorkRun<Step, Place>
+		{
+			public int Chosen = -1;
+			public bool Ready;
+			public double Quality = -1;
+
+			public Guest() : base(1) { }
+
+			protected override void Plan()
+			{
+				Choose(Place.Counter, "Choose", "Menu", "What?", "Tea", "Cocoa");
+				Watch(Place.Counter, "Wait", () => Ready);
+			}
+
+			protected override void OnAnswer(int option, bool right) => Chosen = option;
+
+			protected override bool Finish(double quality, Skill skill, bool shown)
+			{
+				Quality = quality;
+				return true;
+			}
+		}
+
+		[Test]
+		public void Taste_IsNotJudgedAndWatchingEndsByItself()
+		{
+			var job = new Guest();
+			var marks = 0;
+			job.Marked += (quality, word) => marks++;
+			job.Update(0.1);
+			job.Press(Place.Counter);
+			job.Answer(1);
+			Assert.AreEqual(1, job.Chosen);
+			job.Press(Place.Counter);
+			job.Update(5);
+			Assert.AreEqual(1, job.At, "Still waiting");
+			job.Ready = true;
+			job.Update(0.1);
+			Assert.AreEqual(1, job.Quality);
+			Assert.AreEqual(0, marks);
+		}
+
 		[Test]
 		public void RealTimes_BecomeGameTimes()
 		{

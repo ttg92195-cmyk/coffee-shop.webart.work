@@ -17,6 +17,7 @@
 		"ITKamianets.Engine.Service",
 		"ITKamianets.Engine.Social",
 		"ITKamianets.Engine.Journal",
+		"ITKamianets.Engine.Stock", "ITKamianets.Engine.Till", "ITKamianets.Engine.VRoom", "ITKamianets.Engine.Devices",
 		"ITKamianets.Engine.Journal.UI",
 		"ITKamianets.Engine.Social.UI",
 		"Unity.InputSystem",

@@ -1,7 +1,7 @@
 {
 	"name": "WebArtWork.CoffeeShop.Tests.PlayMode",
 	"rootNamespace": "WebArtWork.CoffeeShop.Tests",
-	"references": ["WebArtWork.CoffeeShop", "ITKamianets.Engine.Work", "ITKamianets.Engine.Service", "ITKamianets.Engine.Social", "ITKamianets.Engine.Journal", "ITKamianets.Engine.Journal.UI", "ITKamianets.Engine.Social.UI", "ITKamianets.Engine.Save", "ITKamianets.Engine.Input", "ITKamianets.Engine.Character", "ITKamianets.Engine.CharacterView.Camera", "UnityEngine.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+	"references": ["WebArtWork.CoffeeShop", "ITKamianets.Engine.Work", "ITKamianets.Engine.Stock", "ITKamianets.Engine.Till", "ITKamianets.Engine.VRoom", "ITKamianets.Engine.Devices", "ITKamianets.Engine.TopDown", "ITKamianets.Engine.Service", "ITKamianets.Engine.Social", "ITKamianets.Engine.Journal", "ITKamianets.Engine.Journal.UI", "ITKamianets.Engine.Social.UI", "ITKamianets.Engine.Save", "ITKamianets.Engine.Input", "ITKamianets.Engine.Character", "ITKamianets.Engine.CharacterView.Camera", "UnityEngine.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
 	"includePlatforms": [],
 	"overrideReferences": true,
 	"precompiledReferences": ["nunit.framework.dll", "Newtonsoft.Json.dll"],
