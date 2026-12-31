@@ -95,6 +95,30 @@ namespace WebArtWork.CoffeeShop.Tests
 			}
 		}
 
+		/// <summary>Unity's text does not shape Myanmar, so what is drawn reorders the medials in front of their letter.</summary>
+		[Test]
+		public void Myanmar_MedialsMoveInFrontOfTheirLetter()
+		{
+			// မြန်မာ: the ya-yit ြ is drawn hugging the မ on its left.
+			Assert.AreEqual("\u103C\u1019\u1014\u103A\u1019\u102C", GameFont.Shape("မြန်မာ"));
+			// ကျ: ya-pin moves in front too; the wa-hswe ွ of ကွ hugs the letter on the left.
+			Assert.AreEqual("\u103B\u1000", GameFont.Shape("ကျ"));
+			Assert.AreEqual("\u103D\u1000", GameFont.Shape("ကွ"));
+			// Latin text and texts without medials stay exactly as they are.
+			Assert.AreEqual("Coffee 08:00", GameFont.Shape("Coffee 08:00"));
+			// The text is always shaped from the stored one: every call draws the same.
+			var once = GameFont.Shape("မာကက်တင်းအမှုထမ်း");
+			Assert.AreEqual(once, GameFont.Shape("မာကက်တင်းအမှုထမ်း"));
+		}
+
+		[Test]
+		public void Myanmar_TextsLeaveSayShapedForDrawing()
+		{
+			Say.Use(Language.Myanmar);
+			// "Team" = အဖွဲ့ — the wa-hswe ွ is drawn on the left of its ဖ.
+			Assert.AreEqual("\u1021\u103D\u1016\u1032\u1037", Say.It("Team"));
+		}
+
 		[Test]
 		public void ReasonOfClosing_IsTranslatedFromAnOldSave()
 		{

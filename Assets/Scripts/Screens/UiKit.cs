@@ -82,11 +82,11 @@ namespace WebArtWork.CoffeeShop
 			return button;
 		}
 
-		/// <summary>A longer language gets smaller letters, never text outside of its place.</summary>
+		/// <summary>A longer language gets smaller letters, and the tall signs of Myanmar (် above, ့ below) draw a little past the box instead of being cut off.</summary>
 		static void Fit(Text label, int size)
 		{
 			label.horizontalOverflow = HorizontalWrapMode.Wrap;
-			label.verticalOverflow = VerticalWrapMode.Truncate;
+			label.verticalOverflow = VerticalWrapMode.Overflow;
 			label.resizeTextForBestFit = true;
 			label.resizeTextMaxSize = size;
 			label.resizeTextMinSize = size / 2;

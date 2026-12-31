@@ -54,7 +54,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (string.IsNullOrEmpty(english)) return english;
 			if (Language == Language.Ukrainian && Ukrainian.Texts.TryGetValue(english, out var ukrainian)) return ukrainian;
-			if (Language == Language.Myanmar && Myanmar.Texts.TryGetValue(english, out var myanmar)) return myanmar;
+			// Unity's text does not shape Myanmar: the medials are reordered for drawing (GameFont.Shape).
+			if (Language == Language.Myanmar && Myanmar.Texts.TryGetValue(english, out var myanmar)) return GameFont.Shape(myanmar);
 			return english;
 		}
 

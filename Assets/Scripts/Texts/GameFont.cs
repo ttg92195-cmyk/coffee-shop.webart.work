@@ -28,6 +28,40 @@ namespace WebArtWork.CoffeeShop
                         return _myanmar != null ? _myanmar : defaultFont;
                 }
 
+                /// <summary>
+                /// Unity's built-in text draws every sign of the Myanmar block in the order it is stored: the
+                /// medials (ျ ြ ွ ှ) come out on the wrong side of their letter, because the font's OpenType
+                /// shaping rules are never applied. Before drawing, the medials of every cluster are moved in
+                /// front of their consonant, which puts them on the left where a native reader expects them.
+                /// The stored translations stay untouched: only what is drawn is reordered, and when a real
+                /// shaping engine (TextMeshPro with the advanced generator) arrives, this call simply goes.
+                /// </summary>
+                public static string Shape(string text)
+                {
+                        if (string.IsNullOrEmpty(text)) return text;
+                        var hasMedials = false;
+                        for (var i = 0; i < text.Length && !hasMedials; i++)
+                                hasMedials = text[i] >= '\u103B' && text[i] <= '\u103E';
+                        if (!hasMedials) return text;
+                        var shaped = new System.Text.StringBuilder(text.Length);
+                        for (var i = 0; i < text.Length;)
+                        {
+                                var letter = text[i];
+                                if (letter >= '\u1000' && letter <= '\u1021')
+                                {
+                                        var run = i + 1;
+                                        while (run < text.Length && text[run] >= '\u103B' && text[run] <= '\u103E') run++;
+                                        if (run > i + 1) shaped.Append(text, i + 1, run - i - 1);
+                                        shaped.Append(letter);
+                                        i = run;
+                                        continue;
+                                }
+                                shaped.Append(letter);
+                                i++;
+                        }
+                        return shaped.ToString();
+                }
+
                 /// <summary>The font the game used before Myanmar came: kept so the hryvnia mark still shows.</summary>
                 public static Font Default => _default != null ? _default : _default = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
