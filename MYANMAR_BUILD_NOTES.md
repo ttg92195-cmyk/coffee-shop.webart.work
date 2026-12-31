@@ -5,10 +5,10 @@
 > mistake is repeated. Facts below are verified from git history, real CI logs and the
 > GitHub API — not from memory alone.
 >
-> Snapshot အတည်ပြုချက် — 2026-12-31:
-> branch `feat/myanmar-language` · HEAD `e6afead` (rendering-fix commit push pending) ·
-> **Run #16 = SUCCESS (17 မိနစ်)** · user ဖုန်းစမ်းပြီး — feedback ၃ ချက်ကို ပြင်ပြီး (§8) ·
-> Artifact `CoffeeShop-Android-APK` (zip 37.3 MB → `CoffeeShop.apk` 38.4 MB, 2027-01-13 မှာ ပျက်မည်)
+> Snapshot အတည်ပြုချက် — 2026-12-31 (နောက်ဆုံး):
+> branch `feat/myanmar-language` · Run #16/#17 = SUCCESS · Run #17 APK စမ်းပြီး — စာလုံး
+> ပြဿနာ အမြစ်ကြီးရှာပြီး **MyanmarText renderer** တည်ဆောက်ပြီး (§9) — Run #18 စောင့်နေ။
+> GameFont.Shape reorder hack ကို §8 မှ ဖယ်ရှားပြီး — §8 ② ရဲ့ ကောက်ချက်က **တစ်ဝက်မှား** သည် (§9 ကြည့်ပါ)။
 
 ---
 
@@ -133,6 +133,10 @@ Editor log ကို **file ထဲ ရေးပြီး artifact တင်** �
 
 ## 8. Run #16 ဖုန်းစမ်းသပ်ချက် feedback နှင့် ပြင်ဆင်ချက်များ (2026-12-31)
 
+> **⚠️ §8 ② (medial reorder hack) သည် Run #17 မှာ စမ်းပြီး — အလုံအလောင် မဟုတ်တော့ပါ။
+> အမှန်တွေ့ရှိချက်နှင့် နောက်ဆုံးပြင်ဆင်မှုကို §9 တွင် ဖတ်ပါ။ §8 ① (Overflow fix) နှင့်
+> §8 ③ (typo) သည် တန်ဖိုးရှိဆဲ။**
+
 User ဖုန်းစမ်းချက် — ဂိမ်းကောင်း၊ စာသား အများစု မြန်မာ ကောင်း။ တွေ့သည့် ပြဿနာ ၃ ချက်
 နှင့် အမြစ်ရှာပြီး ပြင်ဆင်မှု:
 
@@ -180,3 +184,49 @@ User ဖုန်းစမ်းချက် — ဂိမ်းကောင်�
   (dynamic TMP font asset + project setting) — လုပ်လျှင် `GameFont.Shape` ခေါ်ဆိုမှုကို
   `Say.It` ထဲမှ ဖျက်ရန်သာ။
 
+
+## 9. Run #17 တုန့်ပြန်ချက် — MyanmarText renderer (2026-12-31, နောက်ဆုံးအချက်အလက်)
+
+User Run #17 APK စမ်းပြီး — စာလုပ်ကျဉ်း၊ စာလုံးပုံစံကွဲ၊ **Run #16 နှင့် #17 တူညီနေသလို**
+ခံစားရသည်။ စစ်ဆေးချက် (Run #17 editor logs + HarfBuzz/FreeType တိုက်စားမှု + ဖုန်း
+screenshot zoom များ) မှ ရသော **အမှန်တွေ့ရှိချက်များ**:
+
+### ၉.၁ မှန်ကန်သော အချက်အလက်များ (HarfBuzz ဖြင့် သက်သေပြပြီး)
+
+1. **Run #17 တွင် code ပြန် compile ဖြစ်ခဲ့သည်** (import log line 357) — "တူညီနေသလို" =
+   reorder hack ရဲ့ ပြောင်းလဲမှု မမြင်လောက်သောကြောင့်သာ။ ပိုဆိုးသွားသည်: reorder hack
+   (ျ ြ ွ ှ အားလုံးကို ရှေ့တိုး) က **ွ ှ ျ တို့ကို လွန်ဆွဲခွာသွားစေခဲ့သည်**။
+2. **ပုံမှန် cluster များအတွက် storage order = draw order** — Padauk ရဲ့ default cmap
+   glyph များ (ျ=442 ွ=470 ှ=479 ိ=409 ီ=413 ့=434 ်=438) တွင် zero/negative lsb ပါပြီး
+   pen + minX မှာ ဆွဲလျှင် အလိုအလျောက် တွယ်ပါသည်။ HarfBuzz output သည် glyph အသစ်
+   အစားထိုးခြင်း မဟုတ်၊ နေရာလေး နှိပ်ခြင်းသာ (xoff ≤ 0.2em)။
+3. **ြ (U+103C) တစ်ခုတည်းကို ရှေ့တိုးရမည်** — hb output "မြန်မာ" = [ြ, မ, န, ်, မ, ာ]:
+   ြ ကို အရင်ဆွဲပြီး အက္ခရာက ဘိုးလ်ပေါ် ပန်းချီဆွဲကပ်သည် (wrap-around look)။ ျ ွ ှ =
+   storage အတိုင်းသာ။ **Run #17 က အားလုံး တိုးမှား၊ §9 renderer မတိုင်ခင် v1 က ြ လည်း
+   မတိုးမှား** → နောက်ဆုံး = ြ တစ်ခုတည်း တိုး။
+4. **Legacy text မှာ တကယ်ပျက်နေတာက kinzi (င်္) + stack (္C)** — ြ dotted circle (.notdef
+   ပုံစံ) ထွက်ပြီး inline ဆွဲသည် ("သင်္ချာ", "သစ္စာခံ", "ပစ္စည်း" — ၄၉ နေရာ)။ ဒါက string
+   trick နဲ့ မဖြေရှင်းနိုင် → **glyph နေရာချ renderer လိုသည်**။
+5. Padauk vertical metrics: hhea ascent 0.986em, descent 0.488em, line = 1.475em။
+   Unity 6 တွင် TMP / legacy Text များတွင် Myanmar shaping **မရှိသေး** (UI Toolkit
+   Advanced Text Generator = HarfBuzz ရှိသော်လည်း uGUI canvas များကို မဖုံး)။
+
+### ၉.၂ တည်ဆောက်ပြီးသော တည်ဆောက်စွမ်း (commit ဒီတစ်ခါတွင်)
+
+| ဖိုင် | တာဝန် |
+|---|---|
+| `Assets/Scripts/Texts/MyanmarShape.cs` | pure C# layout — storage order + ြ reorder + kinzi (င ် ္ ဖျက်ပြီး အက္ခရာပေါ်တွင် င ် အသေး ဆွဲ: scale 0.50, dx -0.15, dy +0.42) + stack (္ ဖျက်ပြီး အောက်မှာ အက္ခရာ ထပ်ဆွဲ: scale 0.82, dx -0.43, dy -0.45) + ွှ (ှ ကို ွ အောက်: dx +0.15, dy -0.25) + space wrap + long-word cluster cut။ IMetrics interface — Unity မပါဘဲ test စစ်နိုင်။ |
+| `Assets/Scripts/Screens/MyanmarText.cs` | `Text` subclass — `OnPopulateMesh` override။ `MyanmarText.SwapOn(text)` = legacy Text ကို destroy + property အားလုံး ကူး။ UiKit.Text/Button များမှ Myanmar ဖြစ်လျှင် swap — **PlayScreen/Panels/Floaters ကုဒ် မပြောင်းရ** (Text subclass ဖြစ်သဖြင့် .text/.color/Outline/SetState အားလုံး အလုပ်လုပ်)။ best-fit shrink, 9-anchor, wrap — ကိုယ်ပိုင် implementation။ CharacterInfo minX/maxX/minY/maxY (int, baseline-relative) သုံးသည် — Unity ၏ TextGenerator နည်းတူ။ |
+| `Assets/Scripts/Texts/MyanmarWorldText.cs` | ဆိုင်ပျား (TextMesh) အတွက် mesh နှင့် ဆွဲ — fontSize 64, MiddleCenter, scale = characterSize/10။ TextMesh.enabled=false ထားပြီး MeshFilter/MeshRenderer တူကို သုံးသည်။ |
+| `SignText.cs` | Myanmar ဖြစ်လျှင် MyanmarWorldText; အခြားဘာသာ = TextMesh လမ်းကြောင်းဟောင်း။ |
+| `Say.cs` / `GameFont.cs` | `GameFont.Shape` **ဖျက်ပြီး** — Say.It သည် stored တန်ဖိုး မှန်အတိုင်း ပြန်သည်။ |
+| `LanguageTests.cs` | test အသစ် ၇ ခု — `Myanmar_StorageOrderIsTheDrawOrder`, `Myanmar_RaWrapsAroundItsLetter`, `Myanmar_KinziIsDrawnAboveTheNextLetter`, `Myanmar_StacksDrawBelowTheirLetter`, `Myanmar_WaAndHaInOneSyllableStayReadable`, `Myanmar_LayoutWrapsAtSpacesAndCutsLongWords`, `Myanmar_TextsLeaveSayUnshapedForTheShaper`။ |
+
+### ၉.၃ စည်းမျဉ်းအသစ် (နောက် session အတွက်)
+
+- Myanmar စာသား **stored တန်ဖိုးကို ဘယ်တော့မှ မပြင်နှင့်** — shaping က draw အချိန်မှာသာ။
+- ြ reorder သည် **ြ အတွက်သာ** — ျ ွ ှ ကို တိုးမိလျှင် Run #17 ပုံစံ ပြန်ပျက်မည်။
+- Constants ပြင်လျှင် `scripts/tune_constants.py` (sandbox) ဖြင့် HarfBuzz target နှင့်
+  ပုံစံတိုက်စားပြီးမှ — တိုက်ရိုက်ကိန်းထည့်မနေနှင့်။
+- Coordinate rule: dynamic font အတွက် 1 font px (fontSize တန်ဖိုး) = 1 canvas local
+  unit (pixelsPerUnit = canvas.scaleFactor နှင့် ပိုင်းပြီး ပြန်ရ)။

@@ -21,15 +21,19 @@ namespace WebArtWork.CoffeeShop
 		{
 			var mesh = GetComponent<TextMesh>();
 			var font = GameFont.For(Say.Language);
+			var myanmar = Say.Language == Language.Myanmar;
+			var renderer = GetComponent<MeshRenderer>();
+			var sign = GetComponent<MyanmarWorldText>();
+			if (myanmar && sign == null) sign = gameObject.AddComponent<MyanmarWorldText>();
 			if (mesh.font != font)
 			{
 				mesh.font = font;
-				GetComponent<MeshRenderer>().sharedMaterial = GameFont.WorldMaterial(font);
+				renderer.sharedMaterial = GameFont.WorldMaterial(font);
 			}
-			else if (Say.Language == Language.Myanmar && mesh.font != null && mesh.font.material != null)
+			else if (mesh.font != null && mesh.font.material != null)
 			{
 				// The atlas of a dynamic font is rebuilt when new letters arrive: keep the sign on the fresh one.
-				var material = GetComponent<MeshRenderer>().sharedMaterial;
+				var material = renderer.sharedMaterial;
 				if (material != null) material.mainTexture = mesh.font.material.mainTexture;
 			}
 			var lines = Say.It(English).Split('\n');
@@ -38,7 +42,10 @@ namespace WebArtWork.CoffeeShop
 				var gap = lines[i].IndexOf(Gap, System.StringComparison.Ordinal);
 				if (gap > 0) lines[i] = Say.It(lines[i].Substring(0, gap)) + lines[i].Substring(gap);
 			}
-			mesh.text = string.Join("\n", lines);
+			var text = string.Join("\n", lines);
+			mesh.enabled = !myanmar;
+			if (myanmar) sign.SetText(text, font, mesh.characterSize, renderer.sharedMaterial);
+			else mesh.text = text;
 		}
 	}
 }

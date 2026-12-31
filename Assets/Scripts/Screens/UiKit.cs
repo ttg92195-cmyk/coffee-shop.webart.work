@@ -43,6 +43,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			_ui.Font = GameFont.For(Say.Language);
 			var label = _ui.Label("Text", parent, Say.It(text), size, anchor, Vector2.up, Vector2.up, colour, wrap);
+			if (Say.Language == Language.Myanmar) label = MyanmarText.SwapOn(label);
 			label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
 			label.lineSpacing = 1.05f;
 			Fit(label, size);
@@ -74,6 +75,7 @@ namespace WebArtWork.CoffeeShop
 			button.colors = colours;
 
 			var label = button.GetComponentInChildren<Text>();
+			if (Say.Language == Language.Myanmar) label = MyanmarText.SwapOn(label);
 			label.fontSize = size;
 			label.fontStyle = FontStyle.Bold;
 			label.text = Say.It(text);
@@ -82,7 +84,7 @@ namespace WebArtWork.CoffeeShop
 			return button;
 		}
 
-		/// <summary>A longer language gets smaller letters, and the tall signs of Myanmar (် above, ့ below) draw a little past the box instead of being cut off.</summary>
+		/// <summary>A longer language gets smaller letters, and Myanmar draws its own mesh, so tall signs (် above, ့ below) draw a little past the box instead of being cut off.</summary>
 		static void Fit(Text label, int size)
 		{
 			label.horizontalOverflow = HorizontalWrapMode.Wrap;

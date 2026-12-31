@@ -95,28 +95,140 @@ namespace WebArtWork.CoffeeShop.Tests
 			}
 		}
 
-		/// <summary>Unity's text does not shape Myanmar, so what is drawn reorders the medials in front of their letter.</summary>
-		[Test]
-		public void Myanmar_MedialsMoveInFrontOfTheirLetter()
+		/// <summary>The real em numbers of Padauk (measured from the font), enough for the shape tests.</summary>
+		sealed class PadaukTestMetrics : MyanmarShape.IMetrics
 		{
-			// မြန်မာ: the ya-yit ြ is drawn hugging the မ on its left.
-			Assert.AreEqual("\u103C\u1019\u1014\u103A\u1019\u102C", GameFont.Shape("မြန်မာ"));
-			// ကျ: ya-pin moves in front too; the wa-hswe ွ of ကွ hugs the letter on the left.
-			Assert.AreEqual("\u103B\u1000", GameFont.Shape("ကျ"));
-			Assert.AreEqual("\u103D\u1000", GameFont.Shape("ကွ"));
-			// Latin text and texts without medials stay exactly as they are.
-			Assert.AreEqual("Coffee 08:00", GameFont.Shape("Coffee 08:00"));
-			// The text is always shaped from the stored one: every call draws the same.
-			var once = GameFont.Shape("မာကက်တင်းအမှုထမ်း");
-			Assert.AreEqual(once, GameFont.Shape("မာကက်တင်းအမှုထမ်း"));
+			static readonly Dictionary<char, float> Advance = new Dictionary<char, float>
+			{
+				['\u1000'] = 0.979f, // က
+				['\u1001'] = 0.562f, // ခ
+				['\u1004'] = 0.555f, // င
+				['\u1005'] = 0.562f, // စ
+				['\u1014'] = 0.552f, // န
+				['\u1015'] = 0.573f, // ပ
+				['\u1019'] = 0.573f, // မ
+				['\u101B'] = 0.573f, // ရ
+				['\u101E'] = 0.969f, // သ
+				['\u1021'] = 0.573f, // အ
+				['\u102F'] = 0.144f, // ု
+				['\u1031'] = 0.562f, // ေ
+				['\u102C'] = 0.411f, // ာ
+				['\u103B'] = 0.158f, // ျ
+				['\u103C'] = 0.168f, // ြ
+				['\u103D'] = 0.000f, // ွ
+				['\u103E'] = 0.000f, // ှ
+				['\u102D'] = 0.000f, // ိ
+				['\u1036'] = 0.000f, // ံ
+				['\u103A'] = 0.054f, // ်
+				['\u1037'] = 0.054f, // ့
+				['\u1038'] = 0.254f, // း
+			};
+
+			public float Advance(char letter) => Advance.TryGetValue(letter, out var value) ? value : -1f;
+			public float InkLeft(char letter) => -0.05f;
+			public float InkTop(char letter) => 0.458f;
 		}
 
+		static string Letters(List<MyanmarGlyph> glyphs)
+		{
+			var text = new System.Text.StringBuilder();
+			foreach (var glyph in glyphs) text.Append(glyph.Letter);
+			return text.ToString();
+		}
+
+		/// <summary>For everyday letters the stored order is already the draw order; the marks hang on their letter by themselves.</summary>
 		[Test]
-		public void Myanmar_TextsLeaveSayShapedForDrawing()
+		public void Myanmar_StorageOrderIsTheDrawOrder()
+		{
+			var metrics = new PadaukTestMetrics();
+			var glyphs = new List<MyanmarGlyph>();
+			MyanmarShape.ShapeWord("ကော်ဖီ", 0, 6, metrics, glyphs);
+			Assert.AreEqual("ကော်ဖီ", Letters(glyphs)); // က ေ ာ ် ဖ ီ — exactly as stored
+			Assert.IsTrue(glyphs.All(g => g.Scale == 1f && g.BaselineDy == 0f));
+			MyanmarShape.ShapeWord("ကျွန်ုပ်", 0, 8, metrics, glyphs);
+			Assert.AreEqual("ကျွန်ုပ်", Letters(glyphs)); // ျ and ွ keep their storage place
+		}
+
+		/// <summary>ြ wraps around its letter: HarfBuzz draws it before the letter, so the letter paints over the bowl.</summary>
+		[Test]
+		public void Myanmar_RaWrapsAroundItsLetter()
+		{
+			var metrics = new PadaukTestMetrics();
+			var glyphs = new List<MyanmarGlyph>();
+			MyanmarShape.ShapeWord("မြန်မာ", 0, 6, metrics, glyphs);
+			Assert.AreEqual("ြမန်မာ", Letters(glyphs)); // ြ first, then မ န ် မ ာ
+			Assert.Less(glyphs[0].InkLeft, glyphs[1].InkLeft); // the curl sits left of its letter
+			MyanmarShape.ShapeWord("ပြီး", 0, 3, metrics, glyphs);
+			Assert.AreEqual("ြပီး", Letters(glyphs));
+		}
+
+		/// <summary>The kinzi (င်္) is drawn above the next letter, never inline with a dotted virama.</summary>
+		[Test]
+		public void Myanmar_KinziIsDrawnAboveTheNextLetter()
+		{
+			var metrics = new PadaukTestMetrics();
+			var glyphs = new List<MyanmarGlyph>();
+			MyanmarShape.ShapeWord("သင်္ချာ", 0, 7, metrics, glyphs);
+			var letters = Letters(glyphs);
+			Assert.IsFalse(letters.Contains("\u1039"), "the virama ္ never draws");
+			StringAssert.Contains("\u1004", letters); // the small င of the kinzi
+			var kinzi = glyphs.Where(g => g.Letter == '\u1004').ToList();
+			Assert.AreEqual(1, kinzi.Count);
+			Assert.Less(kinzi[0].Scale, 1f);
+			Assert.Greater(kinzi[0].BaselineDy, 0f); // above the baseline
+			// the base letter ခ keeps its medial ျ and vowel ာ after it.
+			StringAssert.Contains("\u1001", letters);
+			StringAssert.Contains("\u103B", letters);
+		}
+
+		/// <summary>A stacked letter (္ C) is drawn again below its letter, with no virama and no width of its own.</summary>
+		[Test]
+		public void Myanmar_StacksDrawBelowTheirLetter()
+		{
+			var metrics = new PadaukTestMetrics();
+			var glyphs = new List<MyanmarGlyph>();
+			MyanmarShape.ShapeWord("သစ္စာခံ", 0, 7, metrics, glyphs);
+			Assert.IsFalse(Letters(glyphs).Contains("\u1039"), "the virama ္ never draws");
+			var subjoined = glyphs.Where(g => g.Letter == '\u1005').Skip(1).ToList(); // the second စ
+			Assert.AreEqual(1, subjoined.Count);
+			Assert.Less(subjoined[0].BaselineDy, 0f); // below the baseline
+			Assert.AreEqual(0f, subjoined[0].Advance, 0.0001f); // it adds no width
+			Assert.Less(subjoined[0].Scale, 1f);
+		}
+
+		/// <summary>ွ and ှ in one syllable keep their storage place, with ှ moved below the ွ so both stay readable.</summary>
+		[Test]
+		public void Myanmar_WaAndHaInOneSyllableStayReadable()
+		{
+			var metrics = new PadaukTestMetrics();
+			var glyphs = new List<MyanmarGlyph>();
+			MyanmarShape.ShapeWord("ရွှေ", 0, 4, metrics, glyphs);
+			Assert.AreEqual("ရွှေ", Letters(glyphs)); // ရ ွ ှ ေ — storage order, no reordering
+			var ha = glyphs.First(g => g.Letter == '\u103E');
+			Assert.Less(ha.BaselineDy, 0f); // drawn under the ွ
+		}
+
+		/// <summary>Layout wraps at the spaces and cuts a too long word at whole clusters.</summary>
+		[Test]
+		public void Myanmar_LayoutWrapsAtSpacesAndCutsLongWords()
+		{
+			var metrics = new PadaukTestMetrics();
+			var lines = new List<MyanmarLine>();
+			MyanmarShape.Layout("အသုံးပြုသည် မြန်မာ", metrics, true, 5f, lines);
+			Assert.AreEqual(2, lines.Count);
+			Assert.LessOrEqual(lines[0].Width, 5f + 0.5f);
+			MyanmarShape.Layout("ကုန်ကြမ်းပစ္စည်းအမျိုးမျိုး", metrics, true, 2f, lines);
+			Assert.Greater(lines.Count, 1);
+			foreach (var line in lines) Assert.LessOrEqual(line.Width, 2f + 1.1f, "a cut keeps whole clusters, so a single cluster may pass the box a little");
+		}
+
+		/// <summary>The stored Myanmar text reaches Say.It untouched: the shapers place it at draw time.</summary>
+		[Test]
+		public void Myanmar_TextsLeaveSayUnshapedForTheShaper()
 		{
 			Say.Use(Language.Myanmar);
-			// "Team" = အဖွဲ့ — the wa-hswe ွ is drawn on the left of its ဖ.
-			Assert.AreEqual("\u1021\u103D\u1016\u1032\u1037", Say.It("Team"));
+			// "Team" = အဖွဲ့ — stored exactly as Unicode; MyanmarText draws it.
+			Assert.AreEqual("\u1021\u1016\u103D\u1032\u1037", Say.It("Team"));
 		}
 
 		[Test]
