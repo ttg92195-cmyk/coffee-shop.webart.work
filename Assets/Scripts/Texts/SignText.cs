@@ -43,9 +43,17 @@ namespace WebArtWork.CoffeeShop
 				if (gap > 0) lines[i] = Say.It(lines[i].Substring(0, gap)) + lines[i].Substring(gap);
 			}
 			var text = string.Join("\n", lines);
-			mesh.enabled = !myanmar;
-			if (myanmar) sign.SetText(text, font, mesh.characterSize, renderer.sharedMaterial);
-			else mesh.text = text;
+			if (myanmar)
+			{
+				// The TextMesh's own mesh goes away; the renderer stays on for the Myanmar mesh.
+				mesh.text = string.Empty;
+				sign.SetText(text, font, mesh.characterSize, renderer.sharedMaterial);
+			}
+			else
+			{
+				renderer.enabled = true;
+				mesh.text = text;
+			}
 		}
 	}
 }

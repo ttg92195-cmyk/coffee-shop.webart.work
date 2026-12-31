@@ -106,7 +106,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var letter in m_Text)
 			{
 				if (letter == '\n' || letter == ' ') continue;
-				font.RequestCharactersInTexture(letter, size, fontStyle);
+				font.RequestCharactersInTexture(letter.ToString(), size, fontStyle);
 			}
 			for (var li = 0; li < lines.Count; li++)
 			{
@@ -122,7 +122,7 @@ namespace WebArtWork.CoffeeShop
 					var right = left + (info.maxX - info.minX) * scale;
 					var top = rect.y + baseline + glyph.BaselineDy * size + info.maxY * scale;
 					var bottom = top - (info.maxY - info.minY) * scale;
-					AddQuad(toFill, left, top, right, bottom, info.uvRect, color);
+					AddQuad(toFill, left, top, right, bottom, info.uv, color);
 				}
 			}
 		}
@@ -186,7 +186,7 @@ namespace WebArtWork.CoffeeShop
 			CachedGlyph glyph;
 			if (_cacheFont != null)
 			{
-				_cacheFont.RequestCharactersInTexture(letter, _metricsSize, _cacheStyle);
+				_cacheFont.RequestCharactersInTexture(letter.ToString(), _metricsSize, _cacheStyle);
 				if (_cacheFont.GetCharacterInfo(letter, out var info, _metricsSize, _cacheStyle))
 				{
 					glyph = new CachedGlyph

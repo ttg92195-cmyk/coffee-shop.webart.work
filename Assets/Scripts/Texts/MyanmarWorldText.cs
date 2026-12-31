@@ -46,7 +46,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var letter in text ?? "")
 			{
 				if (letter == '\n' || letter == ' ') continue;
-				font.RequestCharactersInTexture(letter, FontSize, FontStyle.Normal);
+				font.RequestCharactersInTexture(letter.ToString(), FontSize, FontStyle.Normal);
 			}
 			var index = 0;
 			var vertices = new List<Vector3>();
@@ -66,7 +66,7 @@ namespace WebArtWork.CoffeeShop
 					var right = left + (info.maxX - info.minX) * s * scale;
 					var top = (baseline + glyph.BaselineDy + info.maxY * s) * scale;
 					var bottom = top - (info.maxY - info.minY) * s * scale;
-					var uv = info.uvRect;
+					var uv = info.uv;
 					vertices.Add(new Vector3(left, top, 0f));
 					vertices.Add(new Vector3(right, top, 0f));
 					vertices.Add(new Vector3(right, bottom, 0f));
@@ -105,7 +105,7 @@ namespace WebArtWork.CoffeeShop
 			CachedGlyph glyph;
 			if (_font != null)
 			{
-				_font.RequestCharactersInTexture(letter, FontSize, FontStyle.Normal);
+				_font.RequestCharactersInTexture(letter.ToString(), FontSize, FontStyle.Normal);
 				if (_font.GetCharacterInfo(letter, out var info, FontSize, FontStyle.Normal))
 				{
 					glyph = new CachedGlyph
