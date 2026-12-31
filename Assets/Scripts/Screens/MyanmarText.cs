@@ -78,6 +78,7 @@ namespace WebArtWork.CoffeeShop
 			var wrap = horizontalOverflow == HorizontalWrapMode.Wrap;
 
 			// Best fit: the biggest size whose shaped text fits the box, exactly what Fit() asked for.
+			var lines = _lines;
 			var size = minSize;
 			for (var s = maxSize; s >= minSize; s--)
 			{
@@ -182,12 +183,11 @@ namespace WebArtWork.CoffeeShop
 				_cacheStyle = fontStyle;
 			}
 			if (_cache.TryGetValue(key, out var cached)) return cached;
-			var font = _cacheFont;
 			CachedGlyph glyph;
-			if (font != null)
+			if (_cacheFont != null)
 			{
-				font.RequestCharactersInTexture(letter, _metricsSize, _cacheStyle);
-				if (font.GetCharacterInfo(letter, out var info, _metricsSize, _cacheStyle))
+				_cacheFont.RequestCharactersInTexture(letter, _metricsSize, _cacheStyle);
+				if (_cacheFont.GetCharacterInfo(letter, out var info, _metricsSize, _cacheStyle))
 				{
 					glyph = new CachedGlyph
 					{

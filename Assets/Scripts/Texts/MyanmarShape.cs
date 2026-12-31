@@ -34,22 +34,6 @@ namespace WebArtWork.CoffeeShop
 	}
 
 	/// <summary>
-	/// Advances and ink offsets of the letters, in em. Given by the font at run time
-	/// (<see cref="MyanmarText"/>) and by a table in the tests, so the shaper itself needs no Unity.
-	/// </summary>
-	public interface IMetrics
-	{
-		/// <summary>Pen advance in em, or a negative number when the font does not have the letter.</summary>
-		float Advance(char letter);
-
-		/// <summary>The left edge of the ink in em from the pen (marks hang back over their letter).</summary>
-		float InkLeft(char letter);
-
-		/// <summary>The top of the ink in em above the baseline.</summary>
-		float InkTop(char letter);
-	}
-
-	/// <summary>
 	/// Myanmar layout for renderers that have no shaping engine. The stored Unicode order already equals
 	/// the draw order for everything ordinary, because the marks ိ ီ ု ် ့ ွ ှ and the vowel signs ာ ါ း ံ
 	/// carry their own place in the font (their ink hangs back over the letter before them) and ေ is stored
@@ -60,6 +44,22 @@ namespace WebArtWork.CoffeeShop
 	/// </summary>
 	public static class MyanmarShape
 	{
+		/// <summary>
+		/// Advances and ink offsets of the letters, in em. Given by the font at run time
+		/// (<see cref="MyanmarText"/>) and by a table in the tests, so the shaper itself needs no Unity.
+		/// </summary>
+		public interface IMetrics
+		{
+			/// <summary>Pen advance in em, or a negative number when the font does not have the letter.</summary>
+			float Advance(char letter);
+
+			/// <summary>The left edge of the ink in em from the pen (marks hang back over their letter).</summary>
+			float InkLeft(char letter);
+
+			/// <summary>The top of the ink in em above the baseline.</summary>
+			float InkTop(char letter);
+		}
+
 		// kinzi: a small င ် above the letter that follows the င ် ္ sequence.
 		internal const float KinziScale = 0.50f;
 		internal const float KinziDx = -0.15f;
@@ -78,6 +78,12 @@ namespace WebArtWork.CoffeeShop
 		public const float Ascent = 0.986f;
 		public const float Descent = 0.488f;
 		public const float LineHeight = Ascent + Descent; // 1.474 em
+
+		/// <summary>An upper bound for lines drawn without wrapping (world signs).</summary>
+		public const float SignWidthEm = 40f;
+
+		public static bool IsConsonant(char c) => c >= '\u1000' && c <= '\u1021';
+		public static bool IsMedial(char c) => c >= '\u103B' && c <= '\u103E';
 
 		/// <summary>Shapes a whole text (with \n line breaks and wrapping) into lines of placed letters.</summary>
 		public static void Layout(string text, IMetrics metrics, bool wrap, float maxWidthEm, List<MyanmarLine> lines)

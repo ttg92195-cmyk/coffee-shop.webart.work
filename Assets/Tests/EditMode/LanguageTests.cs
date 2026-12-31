@@ -98,7 +98,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		/// <summary>The real em numbers of Padauk (measured from the font), enough for the shape tests.</summary>
 		sealed class PadaukTestMetrics : MyanmarShape.IMetrics
 		{
-			static readonly Dictionary<char, float> Advance = new Dictionary<char, float>
+			static readonly Dictionary<char, float> Advances = new Dictionary<char, float>
 			{
 				['\u1000'] = 0.979f, // က
 				['\u1001'] = 0.562f, // ခ
@@ -124,7 +124,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				['\u1038'] = 0.254f, // း
 			};
 
-			public float Advance(char letter) => Advance.TryGetValue(letter, out var value) ? value : -1f;
+			public float Advance(char letter) => Advances.TryGetValue(letter, out var value) ? value : -1f;
 			public float InkLeft(char letter) => -0.05f;
 			public float InkTop(char letter) => 0.458f;
 		}
