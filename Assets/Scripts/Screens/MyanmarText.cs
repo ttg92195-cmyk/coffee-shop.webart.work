@@ -11,14 +11,22 @@ namespace WebArtWork.CoffeeShop
 	/// itself: <see cref="MyanmarShape"/> places the letters, the font atlas supplies each glyph, and the
 	/// quads are laid out one by one. It is created only for the Myanmar language; English and Ukrainian
 	/// keep the plain Text, so their look never changes.
+	/// Every letter is rastered once at <see cref="RasterSize"/> and the quads are scaled at draw time.
+	/// <see cref="CharacterInfo"/> numbers are ints (font pixels), so an advance read at a small best-fit
+	/// size and divided by an int size came out as integer zero: the pen never moved and every letter of
+	/// a line landed in one pile at the centre of its box. Reading at one fixed size keeps the em numbers
+	/// honest and the atlas small, and it is the size the world signs (<see cref="MyanmarWorldText"/>) already
+	/// raster, so both renderers share one set of atlas entries.
 	/// </summary>
 	public class MyanmarText : Text, MyanmarShape.IMetrics
 	{
+		/// <summary>The one size every Myanmar glyph is rastered at; the quads scale to the label size.</summary>
+		const int RasterSize = 64;
+
 		readonly Dictionary<long, CachedGlyph> _cache = new Dictionary<long, CachedGlyph>();
 		readonly List<MyanmarLine> _lines = new List<MyanmarLine>();
 		Font _cacheFont;
 		FontStyle _cacheStyle;
-		int _metricsSize = 24; // the size the metrics are asked for; set before every shape.
 
 		struct CachedGlyph
 		{
@@ -62,8 +70,6 @@ namespace WebArtWork.CoffeeShop
 			return mine;
 		}
 
-		static readonly Dictionary<char, string> _singleChars = new Dictionary<char, string>();
-
 		protected override void OnEnable()
 		{
 			base.OnEnable();
@@ -76,10 +82,16 @@ namespace WebArtWork.CoffeeShop
 			Font.textureRebuilt -= OnFontTextureRebuilt;
 		}
 
-		/// <summary>A dynamic atlas rebuild moves every glyph: the cache must never answer with old numbers.</summary>
+		/// <summary>
+		/// A dynamic atlas rebuild moves every glyph and keeps only the letters asked for in that frame:
+		/// the cache must never answer with old numbers, and every drawn mesh must rebuild so its uv
+		/// quads point into the new atlas.
+		/// </summary>
 		void OnFontTextureRebuilt(Font rebuilt)
 		{
-			if (rebuilt == _cacheFont) _cache.Clear();
+			if (rebuilt != _cacheFont) return;
+			_cache.Clear();
+			SetVerticesDirty();
 		}
 
 		protected override void OnPopulateMesh(VertexHelper toFill)
@@ -89,27 +101,35 @@ namespace WebArtWork.CoffeeShop
 			if (font == null || string.IsNullOrEmpty(m_Text)) return;
 			var rect = rectTransform.rect;
 			if (rect.width <= 0f || rect.height <= 0f) return;
-			_cacheFont = font;
-			_cacheStyle = fontStyle;
+			if (_cacheFont != font || _cacheStyle != fontStyle)
+			{
+				_cache.Clear();
+				_cacheFont = font;
+				_cacheStyle = fontStyle;
+			}
+			// One request for the whole text before any metric is read: the atlas can be rebuilt by
+			// any other text at any time, and a rebuilt atlas keeps only what was asked for this frame.
+			font.RequestCharactersInTexture(m_Text, RasterSize, fontStyle);
 
 			var maxSize = resizeTextForBestFit ? Mathf.Max(resizeTextMaxSize, 1) : Mathf.Max(fontSize, 1);
 			var minSize = resizeTextForBestFit ? Mathf.Clamp(resizeTextMinSize, 1, maxSize) : maxSize;
+			if (minSize < 1) return; // a label can never be drawn at zero or negative size.
 			var spacing = Mathf.Max(0.5f, lineSpacing);
 			var wrap = horizontalOverflow == HorizontalWrapMode.Wrap;
-
-			if (minSize < 1) return; // a label can never be drawn at zero or negative size.
 			var size = ChooseSize(minSize, maxSize, spacing, wrap, rect);
-			_metricsSize = size;
 			Shape(_lines, size, wrap, rect);
 			Place(toFill, _lines, size, spacing, rect, font);
 		}
 
-		/// <summary>Best fit: the biggest size whose shaped text fits the box; the minimum when none does.</summary>
+		/// <summary>
+		/// Best fit: the biggest size whose shaped text fits the box; the minimum when none does. Pure
+		/// layout math: the em numbers do not depend on the size, so the font is never asked here and
+		/// the atlas is never resized while the best-fit loop runs.
+		/// </summary>
 		int ChooseSize(int minSize, int maxSize, float spacing, bool wrap, Rect rect)
 		{
 			for (var s = maxSize; s >= minSize; s--)
 			{
-				_metricsSize = s;
 				Shape(_lines, s, wrap, rect);
 				if (Fits(_lines, s, spacing, rect) || s == minSize) return s;
 			}
@@ -118,8 +138,8 @@ namespace WebArtWork.CoffeeShop
 
 		/// <summary>
 		/// Vertical and horizontal place of every line, in local rect space (y up, pivot relative).
-		/// The shaped lines already carry every request: Glyph() rastered each letter at the chosen
-		/// size, so nothing asks the font again here and the atlas is never rebuilt mid-mesh.
+		/// The glyph metrics come from the one raster size and are scaled by size/RasterSize, so the
+		/// quads always match the pen the layout walked.
 		/// </summary>
 		void Place(VertexHelper toFill, List<MyanmarLine> lines, int size, float spacing, Rect rect, Font font)
 		{
@@ -131,6 +151,7 @@ namespace WebArtWork.CoffeeShop
 			var boxWEm = rect.width / size;
 			var boxHEm = rect.height / size;
 			var blockTopEm = boxHEm - (boxHEm - totalEm) * vertical;
+			var drawScale = size / (float)RasterSize;
 			for (var li = 0; li < lines.Count; li++)
 			{
 				var line = lines[li];
@@ -139,8 +160,8 @@ namespace WebArtWork.CoffeeShop
 				for (var i = 0; i < line.Glyphs.Count; i++)
 				{
 					var glyph = line.Glyphs[i];
-					if (glyph.Letter == ' ' || !font.GetCharacterInfo(glyph.Letter, out var info, size, fontStyle)) continue;
-					var scale = glyph.Scale;
+					if (glyph.Letter == ' ' || !font.GetCharacterInfo(glyph.Letter, out var info, RasterSize, fontStyle)) continue;
+					var scale = glyph.Scale * drawScale;
 					var left = rect.x + (startXEm + glyph.InkLeft) * size - info.minX * scale;
 					var right = left + (info.maxX - info.minX) * scale;
 					var top = rect.y + baseline + glyph.BaselineDy * size + info.maxY * scale;
@@ -200,45 +221,24 @@ namespace WebArtWork.CoffeeShop
 		float MyanmarShape.IMetrics.InkLeft(char letter) => Glyph(letter).InkLeft;
 		float MyanmarShape.IMetrics.InkTop(char letter) => Glyph(letter).InkTop;
 
-		/// <summary>One cached string per char, so shaping and rastering never allocate the same letter twice.</summary>
-		static string Single(char letter)
-		{
-			if (!_singleChars.TryGetValue(letter, out var text))
-			{
-				text = letter.ToString();
-				_singleChars[letter] = text;
-			}
-			return text;
-		}
-
-		/// <summary>Looks the letter up in the font atlas, filling the dynamic atlas on demand.</summary>
+		/// <summary>
+		/// Looks the letter up in the atlas and keeps its size-independent em numbers. The letters of the
+		/// whole text were requested at the raster size before the layout walked, so a miss here means
+		/// the font really does not have the letter and the shaper gives it a letter's width.
+		/// </summary>
 		CachedGlyph Glyph(char letter)
 		{
-			var key = ((long)letter << 20) | (uint)_metricsSize;
-			if (_cacheFont != font || _cacheStyle != fontStyle)
-			{
-				_cache.Clear();
-				_cacheFont = font;
-				_cacheStyle = fontStyle;
-			}
+			var key = ((long)letter << 2) | ((uint)_cacheStyle & 3u);
 			if (_cache.TryGetValue(key, out var cached)) return cached;
 			CachedGlyph glyph;
-			if (_cacheFont != null)
+			if (_cacheFont != null && _cacheFont.GetCharacterInfo(letter, out var info, RasterSize, _cacheStyle))
 			{
-				_cacheFont.RequestCharactersInTexture(Single(letter), _metricsSize, _cacheStyle);
-				if (_cacheFont.GetCharacterInfo(letter, out var info, _metricsSize, _cacheStyle))
+				glyph = new CachedGlyph
 				{
-					glyph = new CachedGlyph
-					{
-						Advance = info.advance / _metricsSize,
-						InkLeft = info.minX / _metricsSize,
-						InkTop = info.maxY / _metricsSize,
-					};
-				}
-				else
-				{
-					glyph = new CachedGlyph { Advance = -1f };
-				}
+					Advance = info.advance / (float)RasterSize,
+					InkLeft = info.minX / (float)RasterSize,
+					InkTop = info.maxY / (float)RasterSize,
+				};
 			}
 			else
 			{

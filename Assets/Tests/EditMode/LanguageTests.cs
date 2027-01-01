@@ -158,11 +158,11 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var metrics = new PadaukTestMetrics();
 			var glyphs = new List<MyanmarGlyph>();
-			MyanmarShape.ShapeWord("ကော်ဖီ", 0, 6, metrics, glyphs);
-			Assert.AreEqual("ကော်ဖီ", Letters(glyphs)); // က ေ ာ ် ဖ ီ — exactly as stored
-			Assert.IsTrue(glyphs.All(g => g.Scale == 1f && g.BaselineDy == 0f));
 			MyanmarShape.ShapeWord("ကျွန်ုပ်", 0, 8, metrics, glyphs);
 			Assert.AreEqual("ကျွန်ုပ်", Letters(glyphs)); // ျ and ွ keep their storage place
+			Assert.IsTrue(glyphs.All(g => g.Scale == 1f && g.BaselineDy == 0f));
+			MyanmarShape.ShapeWord("ငါ", 0, 2, metrics, glyphs);
+			Assert.AreEqual("ငါ", Letters(glyphs)); // a plain word draws exactly as stored
 		}
 
 		/// <summary>ြ wraps around its letter: HarfBuzz draws it before the letter, so the letter paints over the bowl.</summary>
@@ -174,7 +174,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			MyanmarShape.ShapeWord("မြန်မာ", 0, 6, metrics, glyphs);
 			Assert.AreEqual("ြမန်မာ", Letters(glyphs)); // ြ first, then မ န ် မ ာ
 			Assert.Less(glyphs[0].InkLeft, glyphs[1].InkLeft); // the curl sits left of its letter
-			MyanmarShape.ShapeWord("ပြီး", 0, 3, metrics, glyphs);
+			MyanmarShape.ShapeWord("ပြီး", 0, 4, metrics, glyphs);
 			Assert.AreEqual("ြပီး", Letters(glyphs));
 		}
 
@@ -219,9 +219,33 @@ namespace WebArtWork.CoffeeShop.Tests
 			var metrics = new PadaukTestMetrics();
 			var glyphs = new List<MyanmarGlyph>();
 			MyanmarShape.ShapeWord("ရွှေ", 0, 4, metrics, glyphs);
-			Assert.AreEqual("ရွှေ", Letters(glyphs)); // ရ ွ ှ ေ — storage order, no reordering
+			Assert.AreEqual("ေရွှ", Letters(glyphs)); // ေ leads the cluster, then ရ ွ ှ as stored
 			var ha = glyphs.First(g => g.Letter == '\u103E');
 			Assert.Less(ha.BaselineDy, 0f); // drawn under the ွ
+		}
+
+		/// <summary>ေ is stored after its letter but drawn before it: နေ့, ယနေ့ and ကော်ဖီဆိုင် read left to right.</summary>
+		[Test]
+		public void Myanmar_VowelEDrawsInFrontOfItsLetter()
+		{
+			var metrics = new PadaukTestMetrics();
+			var glyphs = new List<MyanmarGlyph>();
+			MyanmarShape.ShapeWord("နေ့", 0, 3, metrics, glyphs);
+			Assert.AreEqual("ေန့", Letters(glyphs)); // ေ န ့ — the vowel leads its letter
+			MyanmarShape.ShapeWord("ယနေ့", 0, 4, metrics, glyphs);
+			Assert.AreEqual("ယေန့", Letters(glyphs)); // ယ, then ေ န ့
+			MyanmarShape.ShapeWord("ကော်ဖီဆိုင်", 0, 11, metrics, glyphs);
+			Assert.AreEqual("ေကာ်ဖီဆိုင်", Letters(glyphs)); // only ေ moves; ာ ် ိ ု stay after their letters
+		}
+
+		/// <summary>In a cluster with both, HarfBuzz draws ေ first, then the ြ curl, then the letter.</summary>
+		[Test]
+		public void Myanmar_VowelEComesBeforeTheRaCurl()
+		{
+			var metrics = new PadaukTestMetrics();
+			var glyphs = new List<MyanmarGlyph>();
+			MyanmarShape.ShapeWord("ကြောင်း", 0, 7, metrics, glyphs);
+			Assert.AreEqual("ေြကာင်း", Letters(glyphs)); // ေ ြ က ာ င ် း
 		}
 
 		/// <summary>Layout wraps at the spaces and cuts a too long word at whole clusters.</summary>
@@ -238,9 +262,10 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var line in lines) Assert.LessOrEqual(line.Width, 2f + 1.1f, "a cut keeps whole clusters, so a single cluster may pass the box a little");
 		}
 
-		/// <summary>Mirrors MyanmarShape.IsMarkOfCluster, so the cut tests can check line starts without Unity.</summary>
+		/// <summary>Mirrors MyanmarShape.IsMarkOfCluster, so the cut tests can check line starts without Unity.
+		/// ေ is not a mark here: it leads its own cluster and may start a line.</summary>
 		static bool IsMarkOfCluster(char c) =>
-				(c >= '\u103B' && c <= '\u103E') || (c >= '\u102C' && c <= '\u1038') || c == '\u102B' || c == '\u103A' || c == '\u1039';
+				(c >= '\u103B' && c <= '\u103E') || (c >= '\u102C' && c <= '\u1038' && c != '\u1031') || c == '\u102B' || c == '\u103A' || c == '\u1039';
 
 		/// <summary>ြ draws exactly once before its letter, even twice in a word: the old code drew the curl twice and dropped its letter.</summary>
 		[Test]
@@ -250,7 +275,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var glyphs = new List<MyanmarGlyph>();
 			MyanmarShape.ShapeWord("မြန်မာပြည်", 0, 10, metrics, glyphs);
 			Assert.AreEqual("ြမန်မာြပည်", Letters(glyphs));
-			MyanmarShape.ShapeWord("တပြု", 0, 3, metrics, glyphs);
+			MyanmarShape.ShapeWord("တပြု", 0, 4, metrics, glyphs);
 			Assert.AreEqual("တြပု", Letters(glyphs));
 		}
 

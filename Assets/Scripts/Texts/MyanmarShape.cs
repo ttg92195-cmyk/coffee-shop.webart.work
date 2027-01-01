@@ -35,9 +35,10 @@ namespace WebArtWork.CoffeeShop
 
 	/// <summary>
 	/// Myanmar layout for renderers that have no shaping engine. The stored Unicode order already equals
-	/// the draw order for everything ordinary, because the marks ိ ီ ု ် ့ ွ ှ and the vowel signs ာ ါ း ံ
-	/// carry their own place in the font (their ink hangs back over the letter before them) and ေ is stored
-	/// in front of its letter on purpose. Only two things a plain renderer cannot do are rebuilt here:
+	/// the draw order for the marks ိ ီ ု ် ့ ွ ှ and the vowel signs ာ ါ း ံ, because their ink hangs
+	/// back over the letter before them. Three things a plain renderer cannot do are rebuilt here:
+	/// - ေ (U+1031) is stored after its letter but drawn before it, ahead of ြ (the HarfBuzz order,
+	///   e.g. နေ့ draws as ေ န ့); Padauk's raw ေ glyph is a full-width letter, so it must be moved;
 	/// - the kinzi (င ် ္): the three stored signs are dropped and a small င ် is drawn above the next letter;
 	/// - the stacked letter (္ C): the virama is dropped and C is drawn again, smaller, below its letter.
 	/// The constants were tuned against Padauk shaped with HarfBuzz (scripts/tune_constants.py).
@@ -187,24 +188,28 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>
 		/// A cut may open a new piece only on a letter that carries its own width: never on a mark, a
 		/// kinzi, a subjoined letter or the ွှ ှ (all of them hang on the cluster before them, so a split
-		/// cluster must not leave them behind or pile them up), and never right after ြ. ေ is stored in
-		/// front of its letter on purpose, so a piece may start with it.
+		/// cluster must not leave them behind or pile them up), and never right after ြ or ေ — those two
+		/// are drawn before their letter, so the cut would tear the cluster apart. A piece may start
+		/// with ေ, because it leads its own cluster.
 		/// </summary>
 		static bool CanBreakWordAt(List<MyanmarGlyph> word, int index)
 		{
 			if (index <= 0) return false;
 			if (word[index].Letter == '\u1031') return true;
 			if (IsMarkOfCluster(word[index].Letter) || word[index].Advance <= 0f) return false;
-			return word[index - 1].Letter != '\u103C';
+			var previous = word[index - 1].Letter;
+			return previous != '\u103C' && previous != '\u1031';
 		}
 
-		/// <summary>Shapes one word (no spaces inside): storage order is draw order; kinzi and stacks are rebuilt.</summary>
+		/// <summary>Shapes one word (no spaces inside): storage order is the draw order, except ေ and ြ
+		/// which are drawn before their letter, and kinzi and stacks which are rebuilt.</summary>
 		public static void ShapeWord(string text, int start, int end, IMetrics metrics, List<MyanmarGlyph> glyphs)
 		{
 			glyphs.Clear();
 			var pen = 0f;
 			var pendingKinzi = false;
 			var raPlaced = false;
+			var shwePlaced = false;
 			var previous = '\0';
 			for (var i = start; i < end;)
 			{
@@ -213,6 +218,13 @@ namespace WebArtWork.CoffeeShop
 				if (letter == '\u103C' && raPlaced)
 				{
 					raPlaced = false;
+					i += 1;
+					continue;
+				}
+				// ေ drawn before its letter by the branch below: skip it here, in storage order.
+				if (letter == '\u1031' && shwePlaced)
+				{
+					shwePlaced = false;
 					i += 1;
 					continue;
 				}
@@ -245,6 +257,27 @@ namespace WebArtWork.CoffeeShop
 					previous = letter;
 					i += 1;
 					continue;
+				}
+				// ေ sits before its letter: HarfBuzz draws ေ first, then ြ, then the letter
+				// (ကြောင်း draws as ေ ြ က ာ င ် း). Look ahead over the medials of this cluster;
+				// the stored ေ is skipped at the top of the loop.
+				if (IsConsonant(letter) && !shwePlaced)
+				{
+					for (var j = i + 1; j < end; j++)
+					{
+						var ahead = text[j];
+						if (ahead == '\u1031')
+						{
+							var shweAdvance = metrics.Advance('\u1031');
+							var shweLeft = shweAdvance >= 0f ? metrics.InkLeft('\u1031') : 0f;
+							if (shweAdvance < 0f) shweAdvance = 0.562f; // the font misses it: a letter's width.
+							glyphs.Add(new MyanmarGlyph('\u1031', pen + shweLeft, 0f, 1f, shweAdvance));
+							pen += shweAdvance;
+							shwePlaced = true;
+							break;
+						}
+						if (!IsMedial(ahead)) break;
+					}
 				}
 				// ြ wraps around its letter: HarfBuzz draws it before the letter, so the letter
 				// paints over the bowl and the tail stays on the left. ျ ွ ှ keep their storage place.
