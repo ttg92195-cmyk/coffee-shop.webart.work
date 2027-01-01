@@ -46,7 +46,7 @@ namespace WebArtWork.CoffeeShop
 			if (Say.Language == Language.Myanmar) label = MyanmarText.SwapOn(label);
 			label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
 			label.lineSpacing = 1.05f;
-			Fit(label, size);
+			Fit(label, size, wrap);
 			Place(label.gameObject, x, y, width, height);
 			return label;
 		}
@@ -79,15 +79,19 @@ namespace WebArtWork.CoffeeShop
 			label.fontSize = size;
 			label.fontStyle = FontStyle.Bold;
 			label.text = Say.It(text);
-			Fit(label, size);
+			Fit(label, size, true);
 			Paint(button, look);
 			return button;
 		}
 
 		/// <summary>A longer language gets smaller letters, and Myanmar draws its own mesh, so tall signs (် above, ့ below) draw a little past the box instead of being cut off.</summary>
-		static void Fit(Text label, int size)
+		static void Fit(Text label, int size, bool wrap)
 		{
-			label.horizontalOverflow = HorizontalWrapMode.Wrap;
+			// English and Ukrainian keep Unity's own best fit with wrapping, so their look never changes.
+			// Myanmar honours the label's intent: a row or a cell built for one line stays one line
+			// (MyanmarText then shrinks for width), so wrapped lines cannot spill into the rows above
+			// and below and pile up.
+			label.horizontalOverflow = Say.Language == Language.Myanmar && !wrap ? HorizontalWrapMode.Overflow : HorizontalWrapMode.Wrap;
 			label.verticalOverflow = VerticalWrapMode.Overflow;
 			label.resizeTextForBestFit = true;
 			label.resizeTextMaxSize = size;

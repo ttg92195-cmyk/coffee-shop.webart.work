@@ -123,7 +123,7 @@ namespace WebArtWork.CoffeeShop
 							while (at < word.Count)
 							{
 								var next = width + word[at].Advance;
-								if (chunk.Count > 0 && next > maxWidthEm && !IsMarkOfCluster(word[at].Letter)) break;
+								if (chunk.Count > 0 && next > maxWidthEm && CanBreakWordAt(word, at)) break;
 								chunk.Add(word[at]);
 								width = next;
 								at++;
@@ -184,16 +184,38 @@ namespace WebArtWork.CoffeeShop
 			return IsMedial(c) || (c >= '\u102C' && c <= '\u1038') || c == '\u102B' || c == '\u103A' || c == '\u1039';
 		}
 
+		/// <summary>
+		/// A cut may open a new piece only on a letter that carries its own width: never on a mark, a
+		/// kinzi, a subjoined letter or the ွှ ှ (all of them hang on the cluster before them, so a split
+		/// cluster must not leave them behind or pile them up), and never right after ြ. ေ is stored in
+		/// front of its letter on purpose, so a piece may start with it.
+		/// </summary>
+		static bool CanBreakWordAt(List<MyanmarGlyph> word, int index)
+		{
+			if (index <= 0) return false;
+			if (word[index].Letter == '\u1031') return true;
+			if (IsMarkOfCluster(word[index].Letter) || word[index].Advance <= 0f) return false;
+			return word[index - 1].Letter != '\u103C';
+		}
+
 		/// <summary>Shapes one word (no spaces inside): storage order is draw order; kinzi and stacks are rebuilt.</summary>
 		public static void ShapeWord(string text, int start, int end, IMetrics metrics, List<MyanmarGlyph> glyphs)
 		{
 			glyphs.Clear();
 			var pen = 0f;
 			var pendingKinzi = false;
+			var raPlaced = false;
 			var previous = '\0';
 			for (var i = start; i < end;)
 			{
 				var letter = text[i];
+				// ြ drawn before its letter by the branch below: skip it here, in storage order.
+				if (letter == '\u103C' && raPlaced)
+				{
+					raPlaced = false;
+					i += 1;
+					continue;
+				}
 				// kinzi: င ် ္ — drawn above the next letter instead of inline.
 				if (letter == '\u1004' && i + 2 < end && text[i + 1] == '\u103A' && text[i + 2] == '\u1039')
 				{
@@ -233,8 +255,8 @@ namespace WebArtWork.CoffeeShop
 					var raLeft = metrics.InkLeft('\u103C');
 					glyphs.Add(new MyanmarGlyph('\u103C', pen + raLeft, 0f, 1f, raAdvance));
 					pen += raAdvance;
-					i += 1;
-					continue;
+					raPlaced = true;
+					// the letter itself is drawn by the normal path below; the stored ြ is skipped at the top.
 				}
 				var advance = metrics.Advance(letter);
 				var inkLeft = advance >= 0f ? metrics.InkLeft(letter) : 0f;

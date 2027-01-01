@@ -62,6 +62,26 @@ namespace WebArtWork.CoffeeShop
 			return mine;
 		}
 
+		static readonly Dictionary<char, string> _singleChars = new Dictionary<char, string>();
+
+		protected override void OnEnable()
+		{
+			base.OnEnable();
+			Font.textureRebuilt += OnFontTextureRebuilt;
+		}
+
+		protected override void OnDisable()
+		{
+			base.OnDisable();
+			Font.textureRebuilt -= OnFontTextureRebuilt;
+		}
+
+		/// <summary>A dynamic atlas rebuild moves every glyph: the cache must never answer with old numbers.</summary>
+		void OnFontTextureRebuilt(Font rebuilt)
+		{
+			if (rebuilt == _cacheFont) _cache.Clear();
+		}
+
 		protected override void OnPopulateMesh(VertexHelper toFill)
 		{
 			toFill.Clear();
@@ -77,23 +97,32 @@ namespace WebArtWork.CoffeeShop
 			var spacing = Mathf.Max(0.5f, lineSpacing);
 			var wrap = horizontalOverflow == HorizontalWrapMode.Wrap;
 
-			// Best fit: the biggest size whose shaped text fits the box, exactly what Fit() asked for.
-			var lines = _lines;
-			var size = minSize;
+			if (minSize < 1) return; // a label can never be drawn at zero or negative size.
+			var size = ChooseSize(minSize, maxSize, spacing, wrap, rect);
+			_metricsSize = size;
+			Shape(_lines, size, wrap, rect);
+			Place(toFill, _lines, size, spacing, rect, font);
+		}
+
+		/// <summary>Best fit: the biggest size whose shaped text fits the box; the minimum when none does.</summary>
+		int ChooseSize(int minSize, int maxSize, float spacing, bool wrap, Rect rect)
+		{
 			for (var s = maxSize; s >= minSize; s--)
 			{
 				_metricsSize = s;
-				Shape(lines, s, wrap, rect);
-				if (Fits(lines, s, spacing, rect) || s == minSize)
-				{
-					size = s;
-					break;
-				}
+				Shape(_lines, s, wrap, rect);
+				if (Fits(_lines, s, spacing, rect) || s == minSize) return s;
 			}
-			_metricsSize = size;
-			Shape(lines, size, wrap, rect);
+			return minSize;
+		}
 
-			// Vertical and horizontal place of every line, in local rect space (y up, pivot relative).
+		/// <summary>
+		/// Vertical and horizontal place of every line, in local rect space (y up, pivot relative).
+		/// The shaped lines already carry every request: Glyph() rastered each letter at the chosen
+		/// size, so nothing asks the font again here and the atlas is never rebuilt mid-mesh.
+		/// </summary>
+		void Place(VertexHelper toFill, List<MyanmarLine> lines, int size, float spacing, Rect rect, Font font)
+		{
 			var advanceEm = MyanmarShape.LineHeight * spacing;
 			var totalEm = (lines.Count - 1) * advanceEm + MyanmarShape.LineHeight;
 			var anchor = (int)alignment;
@@ -102,12 +131,6 @@ namespace WebArtWork.CoffeeShop
 			var boxWEm = rect.width / size;
 			var boxHEm = rect.height / size;
 			var blockTopEm = boxHEm - (boxHEm - totalEm) * vertical;
-
-			foreach (var letter in m_Text)
-			{
-				if (letter == '\n' || letter == ' ') continue;
-				font.RequestCharactersInTexture(letter.ToString(), size, fontStyle);
-			}
 			for (var li = 0; li < lines.Count; li++)
 			{
 				var line = lines[li];
@@ -122,10 +145,15 @@ namespace WebArtWork.CoffeeShop
 					var right = left + (info.maxX - info.minX) * scale;
 					var top = rect.y + baseline + glyph.BaselineDy * size + info.maxY * scale;
 					var bottom = top - (info.maxY - info.minY) * scale;
+					if (toFill.currentVertCount + 4 > 65000) return; // VertexHelper indices are 16-bit: stop before they overflow.
+					if (!Finite(left) || !Finite(top) || !Finite(right) || !Finite(bottom)) continue; // never emit a broken quad.
 					AddQuad(toFill, left, top, right, bottom, info.uv, color);
 				}
 			}
 		}
+
+		/// <summary>A quad coordinate the mesh can safely carry: never NaN or infinity.</summary>
+		static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
 		/// <summary>Shapes the text at one size into lines (wrap on when the label wraps).</summary>
 		void Shape(List<MyanmarLine> lines, int size, bool wrap, Rect rect)
@@ -172,6 +200,17 @@ namespace WebArtWork.CoffeeShop
 		float MyanmarShape.IMetrics.InkLeft(char letter) => Glyph(letter).InkLeft;
 		float MyanmarShape.IMetrics.InkTop(char letter) => Glyph(letter).InkTop;
 
+		/// <summary>One cached string per char, so shaping and rastering never allocate the same letter twice.</summary>
+		static string Single(char letter)
+		{
+			if (!_singleChars.TryGetValue(letter, out var text))
+			{
+				text = letter.ToString();
+				_singleChars[letter] = text;
+			}
+			return text;
+		}
+
 		/// <summary>Looks the letter up in the font atlas, filling the dynamic atlas on demand.</summary>
 		CachedGlyph Glyph(char letter)
 		{
@@ -186,7 +225,7 @@ namespace WebArtWork.CoffeeShop
 			CachedGlyph glyph;
 			if (_cacheFont != null)
 			{
-				_cacheFont.RequestCharactersInTexture(letter.ToString(), _metricsSize, _cacheStyle);
+				_cacheFont.RequestCharactersInTexture(Single(letter), _metricsSize, _cacheStyle);
 				if (_cacheFont.GetCharacterInfo(letter, out var info, _metricsSize, _cacheStyle))
 				{
 					glyph = new CachedGlyph

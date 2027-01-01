@@ -23,6 +23,22 @@ namespace WebArtWork.CoffeeShop.Tests
 				.Concat(SocialTexts.All())
 				.Concat(JournalTexts.All());
 
+		/// <summary>The screens and rules whose every drawn label must be in the dictionaries.</summary>
+		static IEnumerable<string> ScreenFiles()
+		{
+			yield return "Screens/GameScreens.cs";
+			yield return "Screens/Panels.cs";
+			yield return "Screens/UiKit.cs";
+			yield return "Screens/PlayScreen.cs";
+			yield return "Play/Jobs.cs";
+			yield return "Screens/PagePanel.cs";
+			yield return "Screens/JournalPanel.cs";
+			yield return "Shop/StaffView.cs";
+			yield return "Play/Mentor.cs";
+			yield return "Business/Learning.cs";
+			yield return "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs";
+		}
+
 		[Test]
 		public void Ukrainian_HasEveryTextOfTheCatalog() =>
 			CollectionAssert.IsEmpty(CatalogTexts().Where(t => !Ukrainian.Texts.ContainsKey(t)));
@@ -36,7 +52,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
+			foreach (var file in ScreenFiles())
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
@@ -56,7 +72,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Myanmar_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
+			foreach (var file in ScreenFiles())
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
@@ -220,6 +236,60 @@ namespace WebArtWork.CoffeeShop.Tests
 			MyanmarShape.Layout("ကုန်ကြမ်းပစ္စည်းအမျိုးမျိုး", metrics, true, 2f, lines);
 			Assert.Greater(lines.Count, 1);
 			foreach (var line in lines) Assert.LessOrEqual(line.Width, 2f + 1.1f, "a cut keeps whole clusters, so a single cluster may pass the box a little");
+		}
+
+		/// <summary>Mirrors MyanmarShape.IsMarkOfCluster, so the cut tests can check line starts without Unity.</summary>
+		static bool IsMarkOfCluster(char c) =>
+				(c >= '\u103B' && c <= '\u103E') || (c >= '\u102C' && c <= '\u1038') || c == '\u102B' || c == '\u103A' || c == '\u1039';
+
+		/// <summary>ြ draws exactly once before its letter, even twice in a word: the old code drew the curl twice and dropped its letter.</summary>
+		[Test]
+		public void Myanmar_RaIsDrawnOncePerRaHswe()
+		{
+			var metrics = new PadaukTestMetrics();
+			var glyphs = new List<MyanmarGlyph>();
+			MyanmarShape.ShapeWord("မြန်မာပြည်", 0, 10, metrics, glyphs);
+			Assert.AreEqual("ြမန်မာြပည်", Letters(glyphs));
+			MyanmarShape.ShapeWord("တပြု", 0, 3, metrics, glyphs);
+			Assert.AreEqual("တြပု", Letters(glyphs));
+		}
+
+		/// <summary>A narrow box cuts a long word only at cluster edges: no line starts with a mark, a small
+		/// hanging kinzi or subjoined letter, or a zero-width glyph of the cluster before it.</summary>
+		[Test]
+		public void Myanmar_NarrowCutsKeepClustersWhole()
+		{
+			var metrics = new PadaukTestMetrics();
+			var lines = new List<MyanmarLine>();
+			MyanmarShape.Layout("ကုန်ကြမ်းပစ္စည်းအမျိုးမျိုးသင်္ချာရွှေ", metrics, true, 2f, lines);
+			Assert.Greater(lines.Count, 1);
+			foreach (var line in lines)
+			{
+				Assert.Greater(line.Glyphs.Count, 0);
+				var first = line.Glyphs[0];
+				Assert.Greater(first.Advance, 0f, "a line never starts with a zero-width hanging glyph");
+				Assert.IsFalse(IsMarkOfCluster(first.Letter), "a line never starts with a mark");
+				Assert.AreEqual(1f, first.Scale, "a line never starts with a small kinzi or subjoined letter");
+			}
+		}
+
+		/// <summary>Every label the screens draw through Say.It, Text and Button is in the dictionary,
+		/// including the single words the sentence test cannot see (no space, no lowercase).</summary>
+		[Test]
+		public void Myanmar_HasEveryLabelTheScreensDraw()
+		{
+			var missing = new List<string>();
+			var call = new Regex("(?:Say\\.It|(?:_kit|kit|UiKit)\\.(?:Text|Button))\\(\\s*\"((?:[^\"\\\\\r\n]|\\\\.)*)\"");
+			foreach (var file in ScreenFiles())
+			{
+				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
+				foreach (Match match in call.Matches(code))
+				{
+					var key = Regex.Unescape(match.Groups[1].Value);
+					if (key.Length > 0 && !Myanmar.Texts.ContainsKey(key)) missing.Add(key);
+				}
+			}
+			CollectionAssert.IsEmpty(missing);
 		}
 
 		/// <summary>The stored Myanmar text reaches Say.It untouched: the shapers place it at draw time.</summary>
