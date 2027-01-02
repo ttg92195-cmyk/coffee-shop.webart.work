@@ -262,3 +262,14 @@ Upstream (WebArtWork master) က engine code များကို **package ၂
 - Menu layout: ဘာသာပြောင်းခလုတ် y=124 h=72၊ တစ်ဆင့် 86 — master ၏ Power cuts ခလုတ် (y=296)
   အပါအဝင် ၇ ခု။ Save-and-quit (desktop သာ) y=640၊ Move text y = mobile 650 / desktop 730။
 - compile စစ်ခြင်းကို CI (APK build) ဖြင့်သာ လုပ်နိုင်သည် — sandbox တွင် Unity မရှိ။
+
+### ၁၀.၂ Run #25 failure — အမြစ်အကြောင်းရင်း (2027-01-02)
+
+- Error — `Assets/Scripts/Texts/Texts.cs(42,60): error CS0246: 'UiKit' could not be found`
+  ("Import Unity project (Android)" step, Roslyn အတည်ပြု — assembly ထဲ အမှား **တစ်ခုတည်း**)။
+- အမြစ် — `Texts.cs` တွင် `UiKit.Look` signature ရှိသော်လည်း `using ITKamianets.Engine.SimUi;`
+  မထည့်ထား (MmKit.cs တွင် ထည့်ထားပြီးသား)။ Fix — using တစ်ကြောင်း ထည့်။
+- သင်ခန်းစာ — sandbox local check က false positive များ (`x.Look` field access၊ ဂိမ်းကိုယ်ပိုင်
+  `Look` field/method နာမည်များ၊ fully-qualified `ITKamianets.Engine.UI.UiShapes`) ဖြစ်နိုင်သဖြင့်
+  ရလဒ်ကို လက်ဖြင့် အတည်ပြုမှသာ ယုံပါ။ CI log အရ editor log ကို artifact အဖြစ်သာ ကြည့် —
+  job log ထဲ "error CS" မပါ (Unity log ဖိုင်အတွင်းသာ)။

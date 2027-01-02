@@ -1,5 +1,6 @@
 using ITKamianets.Engine.Core;
 using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using UnityEngine.UI;
 
 namespace WebArtWork.CoffeeShop
