@@ -354,11 +354,11 @@ namespace WebArtWork.CoffeeShop
 			var cart = step.Cart == null || last ? 0f : step.Cart.Split('\n').Length * 30f + 24f;
 			var row = Mathf.Min(phone ? 72f : 80f, 610f / question.Options.Length);
 			var height = edge * 2f + 98f + 16f + text + question.Options.Length * row + cart + 26f;
-			_question = Centre(HandDevice.Shell(_kit, "Question", _safe, width, height, phone ? 2.4f : 1.6f, 4f), 0f, -20f, width, height);
+			_question = Centre(HandDevice.Shell(_kit.Engine, "Question", _safe, width, height, phone ? 2.4f : 1.6f, 4f), 0f, -20f, width, height);
 			_kit.Crm(true, () =>
 			{
 				var page = _kit.Card("QuestionPage", _question, edge, edge, inner, height - edge * 2f, CrmLook.Back, phone ? 1.4f : 0.8f);
-				CrmLook.Header(_kit, page, inner, 24, question.Title, phone ? BrandView.NameOf(_game.Business) : _kit.Program().Name, null, 24);
+				MmKit.Header(_kit, page, inner, 24, question.Title, phone ? BrandView.NameOf(_game.Business) : _kit.Program().Name, null, 24);
 				var y = 98f + 12f;
 				if (text > 0f) _kit.Text(page, question.Text, 24, y, inner - 48, text, last ? 27 : 24, Palette.Ink, last ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft);
 				y += text;
@@ -397,7 +397,7 @@ namespace WebArtWork.CoffeeShop
 			var waiter = Play.RoleId == RoleIds.Waiter;
 			var size = waiter ? new Vector2(560f, 650f) : new Vector2(1180f, 520f);
 			var edge = waiter ? 14f : 22f;
-			_question = Low("Question", HandDevice.Shell(_kit, "Pad", _safe, size.x, size.y, waiter ? 2.4f : 1.6f, 4f), size.x, size.y);
+			_question = Low("Question", HandDevice.Shell(_kit.Engine, "Pad", _safe, size.x, size.y, waiter ? 2.4f : 1.6f, 4f), size.x, size.y);
 			var page = _kit.Card("PadPage", _question, edge, edge, size.x - edge * 2f, size.y - edge * 2f, CrmLook.Back, waiter ? 1.4f : 0.8f);
 			_kit.Crm(true, () => _pad.Draw(page, size.x - edge * 2f, size.y - edge * 2f, waiter, true));
 		}

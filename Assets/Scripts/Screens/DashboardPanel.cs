@@ -34,7 +34,7 @@ namespace WebArtWork.CoffeeShop
 			var live = new List<Action>();
 			void Number(int place, string name, Func<string> value)
 			{
-				var text = CrmLook.Stat(_kit, panel, name, x + place * (part + 10f), y, part, 88);
+				var text = MmKit.Stat(_kit, panel, name, x + place * (part + 10f), y, part, 88);
 				live.Add(() => UiBuilder.SetText(text, value()));
 			}
 			if (owner)
@@ -98,7 +98,7 @@ namespace WebArtWork.CoffeeShop
 				var y = 44 + i * 38;
 				_kit.Raw(card, Business.ItemName(sellers[i].Key), 18, y, width - 110, 24, 18, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				_kit.Text(card, UiKit.Whole(sellers[i].Value), width - 88, y, 70, 24, 18, Palette.Ink, TextAnchor.MiddleRight, true, false);
-				CrmLook.Progress(_kit, card, 18, y + 25, width - 36, sellers[i].Value / (float)Math.Max(1, sellers[0].Value));
+				CrmLook.Progress(_kit.Engine, card, 18, y + 25, width - 36, sellers[i].Value / (float)Math.Max(1, sellers[0].Value));
 			}
 		}
 
@@ -141,7 +141,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				var y = 48 + i * 40;
 				_kit.Text(card, low[i].Name, 18, y, width - 150, 34, 19, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-				CrmLook.Pill(_kit, card, GoodsTexts.Amount(low[i], Business.Left(low[i].Id)), width - 128, y + 2, 110, 30, true);
+				MmKit.Pill(_kit, card, GoodsTexts.Amount(low[i], Business.Left(low[i].Id)), width - 128, y + 2, 110, 30, true);
 			}
 			if (stock != null) _kit.Button(card, "Open the stock", 18, height - 60, width - 36, 44, UiKit.Look.Quiet, stock, 20).name = "Open the stock";
 		}

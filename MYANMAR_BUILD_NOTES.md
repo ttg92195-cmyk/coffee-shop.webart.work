@@ -273,3 +273,19 @@ Upstream (WebArtWork master) က engine code များကို **package ၂
   `Look` field/method နာမည်များ၊ fully-qualified `ITKamianets.Engine.UI.UiShapes`) ဖြစ်နိုင်သဖြင့်
   ရလဒ်ကို လက်ဖြင့် အတည်ပြုမှသာ ယုံပါ။ CI log အရ editor log ကို artifact အဖြစ်သာ ကြည့် —
   job log ထဲ "error CS" မပါ (Unity log ဖိုင်အတွင်းသာ)။
+
+### ၁၀.၃ Run #26 failure — package API များသည် UiKit ကို တိုက်ရိုက်တောင်းသည် (2027-01-02)
+
+- Error ၁၇ ခု — CS1503/CS0029 (`MmKit` → package `UiKit` convert မရ) 14 ခု + `CrmPage.Kit` field type
+  ၂ ခု + `Texts.cs(28)` CS1061 (`Myanmar.Texts` သည် class `Texts` အတွင်း const `Myanmar` နှင့်
+  shadow ဖြစ်သည်)။
+- အမြစ် — package `CrmLook.Stat/Pill/Header`, `HandDevice.Shell`, `Floaters`, `Tablet`, `Phone`
+  တို့သည် **package UiKit ကို param အဖြစ်** တောင်းသည် (UiKit sealed ဖြစ်၍ subclass မရ)။
+- Fix — `MmKit.Engine` (package kit ကို ပြန်ပေး) + `MmKit.ShapeAll(root)` (package က ဆွဲပြီးသော
+  label အားလုံးကို MyanmarText လုပ် — MmKit က ဆွဲထားပြီးသားများ ကျော်) + `MmKit.Stat/Pill/Header`
+  wrappers (pre-translate + Engine ပေး + ShapeAll) + `CrmPage.Kit` type MmKit + Texts.cs alias
+  `MyanmarBook`။
+- သတိ — device chrome (Tablet/Phone) တွင် ShapeAll **မလုပ်ရ** — `HandDevice.Clock` protected
+  reference ကို အတွင်းပါး update လုပ်သဖြင့် SwapOn လုပ်လျှင် stale ဖြစ်သည်။ Device chrome သည်
+  Latin/digits သာ (legacy Text ဖြင့် ကောင်း)၊ မြန်မာဆိုင်နာမည် label တစ်ခုသာ unshaped ကျန်မည် —
+  သိထားသည့် ကန့်သတ်ချက်။

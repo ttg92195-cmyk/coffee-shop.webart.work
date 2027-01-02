@@ -2,6 +2,8 @@ using ITKamianets.Engine.Core;
 using ITKamianets.Engine.Language;
 using ITKamianets.Engine.SimUi;
 using UnityEngine.UI;
+// The const Myanmar of this class would shadow the book class inside its own file.
+using MyanmarBook = WebArtWork.CoffeeShop.Myanmar;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -25,7 +27,7 @@ namespace WebArtWork.CoffeeShop
 
 		public static string It(string english)
 		{
-			if (!string.IsNullOrEmpty(english) && IsMyanmar && Myanmar.Texts.TryGetValue(english, out var text)) return text;
+			if (!string.IsNullOrEmpty(english) && IsMyanmar && MyanmarBook.Texts.TryGetValue(english, out var text)) return text;
 			return Say.It(english);
 		}
 

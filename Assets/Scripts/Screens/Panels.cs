@@ -137,7 +137,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				// Only a panel without a device has a cross to close on the right.
 				var phone = panel.sizeDelta.x < Width;
-				CrmLook.Header(_kit, panel, panel.sizeDelta.x, phone ? 20f : Left, title, Texts.It(text), Holder == null ? null : Catalog.PersonName(Holder), phone ? 20f : Holder != null ? Left : 84f);
+				MmKit.Header(_kit, panel, panel.sizeDelta.x, phone ? 20f : Left, title, Texts.It(text), Holder == null ? null : Catalog.PersonName(Holder), phone ? 20f : Holder != null ? Left : 84f);
 				return;
 			}
 			_kit.Text(panel, title, Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);

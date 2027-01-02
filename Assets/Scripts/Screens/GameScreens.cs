@@ -105,7 +105,7 @@ namespace WebArtWork.CoffeeShop
 			pad.Camera = Overhead;
 			pad.Lens = Lens;
 
-			_floaters = new Floaters(_kit, (RectTransform)canvas.transform, Lens);
+			_floaters = new Floaters(_kit.Engine, (RectTransform)canvas.transform, Lens);
 
 			var safe = new GameObject("SafeArea", typeof(RectTransform));
 			safe.transform.SetParent(canvas.transform, false);
@@ -299,7 +299,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The phone or the tablet around the panel, with the apps of that person.</summary>
 		RectTransform BuildDevice()
 		{
-			_device = RoleDevices.HasTablet(Holder) ? new Tablet(_kit, _safe, Catalog.PersonName(Holder), BrandView.NameOf(Game.Business), AppsOf(Holder).Length, new Vector2(Panels.Width, Panels.Height)) : (HandDevice)new Phone(_kit, _safe, AppsOf(Holder).Length);
+			_device = RoleDevices.HasTablet(Holder) ? new Tablet(_kit.Engine, _safe, Catalog.PersonName(Holder), BrandView.NameOf(Game.Business), AppsOf(Holder).Length, new Vector2(Panels.Width, Panels.Height)) : (HandDevice)new Phone(_kit.Engine, _safe, AppsOf(Holder).Length);
 			var body = _device.Body;
 			body.anchorMin = body.anchorMax = body.pivot = Playing ? new Vector2(0.5f, 0.5f) : new Vector2(1f, 0.5f);
 			body.anchoredPosition = Playing ? Vector2.zero : new Vector2(-24f, 0f);

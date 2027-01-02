@@ -38,7 +38,7 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>A place to draw on, for a program with its own pages.</summary>
 	public sealed class CrmPage
 	{
-		public UiKit Kit;
+		public MmKit Kit;
 		public CoffeeShopGame Game;
 		public RectTransform Panel;
 		/// <summary>The free part of the panel: x and y from the top left corner.</summary>

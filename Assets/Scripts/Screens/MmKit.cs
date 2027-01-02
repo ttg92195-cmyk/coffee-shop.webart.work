@@ -29,6 +29,40 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>What is drawn now is a screen of the CRM and looks like it.</summary>
 		public bool IsCrm => _kit.IsCrm;
 
+		/// <summary>The engine kit inside, for the package APIs that ask for a UiKit (Tablet, Phone, Floaters, CrmLook). Their labels are Latin or digits and draw well as they are; pair the call with ShapeAll when they write words of the language.</summary>
+		public UiKit Engine => _kit;
+
+		/// <summary>Every plain Text under the root draws Myanmar. The package APIs that take the engine kit build their labels themselves, so the game shapes them after the call. Labels already drawn by this kit are MyanmarText and stay untouched.</summary>
+		public static void ShapeAll(Transform root)
+		{
+			if (root == null || !Texts.IsMyanmar) return;
+			foreach (var text in root.GetComponentsInChildren<Text>(true))
+				if (text.GetType() == typeof(Text)) Adapt(text, true);
+		}
+
+		/// <summary>The CRM stat card: a muted name over a value. Returns the value label, already shaped.</summary>
+		public static Text Stat(MmKit kit, Transform parent, string name, float x, float y, float width, float height)
+		{
+			var value = CrmLook.Stat(kit.Engine, parent, Texts.It(name), x, y, width, height);
+			ShapeAll(value.transform.parent);
+			return value.gameObject.GetComponent<Text>();
+		}
+
+		/// <summary>A small rounded word of the CRM look, already shaped.</summary>
+		public static RectTransform Pill(MmKit kit, Transform parent, string text, float x, float y, float width, float height, bool bad = false)
+		{
+			var pill = CrmLook.Pill(kit.Engine, parent, Texts.It(text), x, y, width, height, bad);
+			ShapeAll(pill);
+			return pill;
+		}
+
+		/// <summary>The white bar over a page: a title, a line below it and on the right who works here, all shaped.</summary>
+		public static void Header(MmKit kit, RectTransform page, float width, float left, string title, string text, string role, float right)
+		{
+			CrmLook.Header(kit.Engine, page, width, left, Texts.It(title), Texts.It(text), role, right);
+			ShapeAll(page);
+		}
+
 		/// <summary>Draws a screen of the CRM, or something that is not one inside of it.</summary>
 		public void Crm(bool on, Action draw) => _kit.Crm(on, draw);
 
