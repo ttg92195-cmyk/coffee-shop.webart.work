@@ -1,9 +1,11 @@
 using System;
+using ITKamianets.Engine.Language;
 using ITKamianets.Engine.Service;
-using ITKamianets.Engine.Social;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.Social.UI;
-using UnityEngine;
+using ITKamianets.Engine.Social;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {

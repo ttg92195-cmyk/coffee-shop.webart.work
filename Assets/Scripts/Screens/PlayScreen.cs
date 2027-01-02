@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using ITKamianets.Engine.Devices;
 using ITKamianets.Engine.Input;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.UI;
 using ITKamianets.Engine.Work;
-using UnityEngine;
 using UnityEngine.InputSystem.OnScreen;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -36,6 +38,7 @@ namespace WebArtWork.CoffeeShop
 		float _moodWidth;
 		Image _flash;
 		GameObject _touch;
+		GameObject _openShop;
 		object _askedStep;
 		/// <summary>Only answers are open: the question is in a bubble.</summary>
 		bool _answers;
@@ -179,17 +182,33 @@ namespace WebArtWork.CoffeeShop
 				if (step.Kind == StepKind.Photo) _flash.color = Color.white;
 			};
 			if (CameraPad.IsTouch) BuildTouch();
-			var leave = _kit.Button(_safe, EndText, 0, 0, 280, 64, UiKit.Look.Quiet, _game.EndShift, 25);
+			var leave = _kit.Button(_safe, EndText, 0, 0, 280, 64, UiKit.Look.Quiet, _game.FinishWork, 25);
 			var rect = (RectTransform)leave.transform;
 			rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
 			rect.anchoredPosition = new Vector2(-24f, -148f);
-			var device = RoleDevices.HasTablet(Play.RoleId) ? Say.It("Tablet") : Say.It("Phone");
+			var device = RoleDevices.HasTablet(Play.DeviceOf) ? Say.It("Tablet") : Say.It("Phone");
 			var take = _kit.Button(_safe, CameraPad.IsTouch ? device : device + "  [V]", 0, 0, 280, 64, UiKit.Look.Accent, () => DeviceAsked?.Invoke(), 25);
 			take.name = "TakeDevice";
 			rect = (RectTransform)take.transform;
 			rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
 			rect.anchoredPosition = new Vector2(-24f, -224f);
 			_devices.Open();
+			// Whoever runs the shop opens it from where they stand.
+			_openShop = null;
+			if (!Play.AsOwner && Play.RoleId != RoleIds.Manager) return;
+			_openShop = _kit.Button(_safe, "Open the shop", 0, 0, 280, 64, UiKit.Look.Primary, _game.OpenShop, 25).gameObject;
+			_openShop.name = "OpenDoors";
+			rect = (RectTransform)_openShop.transform;
+			rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+			rect.anchoredPosition = new Vector2(-24f, -300f);
+			ShowDoors();
+		}
+
+		void ShowDoors()
+		{
+			if (_openShop == null) return;
+			var closed = !_game.Business.State.Open && _game.Business.CanOpen;
+			if (_openShop.activeSelf != closed) _openShop.SetActive(closed);
 		}
 
 		void Close()
@@ -335,7 +354,7 @@ namespace WebArtWork.CoffeeShop
 			var cart = step.Cart == null || last ? 0f : step.Cart.Split('\n').Length * 30f + 24f;
 			var row = Mathf.Min(phone ? 72f : 80f, 610f / question.Options.Length);
 			var height = edge * 2f + 98f + 16f + text + question.Options.Length * row + cart + 26f;
-			_question = Centre(Handheld.Shell(_kit, "Question", _safe, width, height, phone ? 2.4f : 1.6f, 4f), 0f, -20f, width, height);
+			_question = Centre(HandDevice.Shell(_kit, "Question", _safe, width, height, phone ? 2.4f : 1.6f, 4f), 0f, -20f, width, height);
 			_kit.Crm(true, () =>
 			{
 				var page = _kit.Card("QuestionPage", _question, edge, edge, inner, height - edge * 2f, CrmLook.Back, phone ? 1.4f : 0.8f);
@@ -378,7 +397,7 @@ namespace WebArtWork.CoffeeShop
 			var waiter = Play.RoleId == RoleIds.Waiter;
 			var size = waiter ? new Vector2(560f, 650f) : new Vector2(1180f, 520f);
 			var edge = waiter ? 14f : 22f;
-			_question = Low("Question", Handheld.Shell(_kit, "Pad", _safe, size.x, size.y, waiter ? 2.4f : 1.6f, 4f), size.x, size.y);
+			_question = Low("Question", HandDevice.Shell(_kit, "Pad", _safe, size.x, size.y, waiter ? 2.4f : 1.6f, 4f), size.x, size.y);
 			var page = _kit.Card("PadPage", _question, edge, edge, size.x - edge * 2f, size.y - edge * 2f, CrmLook.Back, waiter ? 1.4f : 0.8f);
 			_kit.Crm(true, () => _pad.Draw(page, size.x - edge * 2f, size.y - edge * 2f, waiter, true));
 		}
@@ -475,7 +494,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var card = Dialog(Say.It("Take a break?"), Say.It("The shop keeps working. What you have done so far stays."), 420);
 			_kit.Button(card, "Keep working", 44, 206, 732, 76, UiKit.Look.Primary, () => Play.Paused = false, 30);
-			_kit.Button(card, EndText, 44, 296, 732, 76, UiKit.Look.Quiet, _game.EndShift, 30);
+			_kit.Button(card, EndText, 44, 296, 732, 76, UiKit.Look.Quiet, _game.FinishWork, 30);
 			SelectForGamepad();
 		}
 
@@ -522,7 +541,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>The owner and a guest have no shift.</summary>
-		string EndText => Catalog.IsVisitor(Play.RoleId) ? "Back to the business" : "Finish the shift";
+		string EndText => Catalog.IsVisitor(Play.RoleId) ? "Back to the business" : Play.AsOwner ? "Finish this work" : "Finish the shift";
 
 		string Prompt()
 		{
@@ -561,6 +580,7 @@ namespace WebArtWork.CoffeeShop
 			if (!Play.Playing) return;
 			var job = Job;
 			_devices.Update();
+			ShowDoors();
 			// The colleague speaks beside the device, also on a narrow screen.
 			_speechCard.anchoredPosition = new Vector2(Mathf.Max(0f, _devices.Edge - (_root.rect.width - _speechCard.sizeDelta.x) / 2f), 36f);
 
@@ -588,7 +608,7 @@ namespace WebArtWork.CoffeeShop
 			if (low && line != null && _whisper == null) Whisper();
 			if (low && _whisper != null) UiBuilder.SetText(_whisper, line == null ? "" : Say.It(Play.Mentor.Name) + ": " + line);
 			if (_beside != null) _beside.gameObject.SetActive(line != null);
-			_speechCard.gameObject.SetActive(line != null && !low);
+			_speechCard.gameObject.SetActive(line != null && !low && !Play.IsLeaving && !Play.OnDevice);
 			if (line != null)
 			{
 				// The step to do, in the words of the colleague.

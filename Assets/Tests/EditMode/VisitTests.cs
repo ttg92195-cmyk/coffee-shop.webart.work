@@ -1,4 +1,5 @@
 using System.Linq;
+using ITKamianets.Engine.SimUi;
 using NUnit.Framework;
 
 namespace WebArtWork.CoffeeShop.Tests

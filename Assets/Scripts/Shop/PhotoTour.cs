@@ -1,3 +1,7 @@
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
+using ITKamianets.Engine.Street;
+
 #if COFFEE_TOUR
 using System;
 using System.Collections;
@@ -436,6 +440,110 @@ namespace WebArtWork.CoffeeShop
 			Press("Report money");
 			yield return Shot("o9-money");
 			_screens.Open(GameScreens.Place.None);
+		}
+
+		/// <summary>Devices in the hand, the door to the street, and with "-room (project id)" the same in a room from VRoom.</summary>
+		IEnumerator Door()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 1000000;
+			_game.ChoosePlan(PlanIds.Pro);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			for (var i = 0; i < 90; i++) business.Advance(1);
+			_screens.OpenDevice(RoleIds.Owner);
+			yield return Shot("w1-tablet-above");
+			_screens.OpenDevice(RoleIds.Marketing);
+			yield return Shot("w1-phone-above");
+			_screens.Open(GameScreens.Place.None);
+			_game.CloseShop();
+			_screens.Open(GameScreens.Place.None);
+			yield return Shot("w1-closed", 1f);
+			_game.StartShift(RoleIds.Owner);
+			yield return Shot("w1-owner-closed", 1f);
+			_game.OpenShop();
+			foreach (var app in new[] { GameScreens.Place.Shop, GameScreens.Place.Shifts, GameScreens.Place.Recipes })
+			{
+				_screens.OpenDevice(RoleIds.Owner, app);
+				yield return Shot("w1-owner-" + app);
+			}
+			foreach (var role in new[] { RoleIds.Marketing, RoleIds.Waiter, RoleIds.Barista })
+			{
+				business.MarkShown(role);
+				_game.TakeOver(role);
+				yield return Shot("w1-owner-as-" + role, 1.5f);
+			}
+			_screens.OpenDevice(RoleIds.Owner, GameScreens.Place.Shifts);
+			yield return Shot("w1-owner-shifts-busy");
+			_game.EndShift();
+			yield return null;
+			CloseMessage();
+			yield return AtTheDoor("w2-built");
+			var args = Environment.GetCommandLineArgs();
+			var room = Array.IndexOf(args, "-room");
+			if (room < 0) yield break;
+			_game.Rooms.Load(args[room + 1], true);
+			while (_game.Rooms.Loading != null) yield return null;
+			if (_game.Rooms.Problem != null)
+			{
+				Debug.LogError("[PhotoTour] The room did not load: " + _game.Rooms.Problem);
+				yield break;
+			}
+			_game.UseInterior(RoomInterior.IdOf(args[room + 1]));
+			yield return Shot("w3-room", 2f);
+			yield return AtTheDoor("w4-room");
+			foreach (var role in new[] { RoleIds.Cashier, RoleIds.Barista })
+			{
+				business.MarkShown(role);
+				_game.StartShift(role);
+				var play = _game.Play;
+				yield return Shot("w5-" + role + "-0", 1.5f);
+				play.LookAt(_screens.DeviceScreen.transform.position);
+				yield return Shot("w5-" + role + "-1", 0.6f);
+				play.Motor.Teleport(role == RoleIds.Cashier ? _game.Layout.Plan.Till : _game.Layout.Plan.Till + Vector3.right * 0.8f, 0f);
+				play.LookAt(_screens.DeviceScreen.transform.position);
+				yield return Shot("w5-" + role + "-guest-side", 0.6f);
+				_game.EndShift();
+				yield return null;
+				CloseMessage();
+			}
+		}
+
+		IEnumerator AtTheDoor(string name)
+		{
+			var (business, play) = (_game.Business, _game.Play);
+			while (!business.DoorsAreOpen) business.Advance(10);
+			_game.StartShift(RoleIds.Client);
+			yield return Shot(name + "-guest-start", 1.5f);
+			_screens.OpenDevice(RoleIds.Client);
+			yield return Shot(name + "-guest-phone");
+			_screens.Open(GameScreens.Place.None);
+			while (business.DoorsAreOpen) business.Advance(10);
+			yield return Shot(name + "-guest-closed", 1f);
+			_game.EndShift();
+			yield return null;
+			CloseMessage();
+			while (!business.DoorsAreOpen) business.Advance(10);
+			while (business.ClockHours < 12) business.Advance(10);
+			business.MarkShown(RoleIds.Manager);
+			_game.StartShift(RoleIds.Manager);
+			_screens.OpenDevice(RoleIds.Manager);
+			yield return Shot(name + "-manager-tablet");
+			_screens.Open(GameScreens.Place.None);
+			play.Motor.Teleport(_game.Layout.Plan.LookIn()[1], 180f);
+			play.View.SetLook(180f, 2f);
+			yield return Shot(name + "-out-of-the-door");
+			play.Motor.Teleport(_game.Layout.Plan.LookIn()[0] + Vector3.back * 1.2f, 180f);
+			play.View.SetLook(180f, 2f);
+			yield return Shot(name + "-a-few-more-steps");
+			play.View.SetLook(20f, 0f);
+			yield return Shot(name + "-from-the-street");
+			play.Motor.Teleport(_game.Layout.Plan.LookIn()[0] + Vector3.back * 2.4f, 180f);
+			yield return Shot(name + "-left", 0.8f);
+			CloseMessage();
 		}
 
 		IEnumerator Devices()
@@ -913,12 +1021,31 @@ namespace WebArtWork.CoffeeShop
 				yield return Shot(view.LocationId + "-7-lawn", 0.3f);
 				var above = new Vector3(-13f, 15f, -17f);
 				lens.transform.SetPositionAndRotation(above, Quaternion.LookRotation(new Vector3(0f, 0f, 1f) - above));
-				_game.Weather.Show(Weather.Snow, -5);
+				_game.Weather.Show(Fall.Snow, true);
 				yield return Shot(view.LocationId + "-8-snow", 0.3f);
 				_game.DayLight.Show(20);
 				yield return Shot(view.LocationId + "-9-snow-evening", 0.3f);
 				_game.DayLight.Show(12);
-				_game.Weather.Show(Weather.Sun, 10);
+				_game.Weather.Show(Fall.Nothing, false);
+				// What somebody sees from the pavement in front of the door.
+				foreach (var side in _game.Play.Across) side.SetActive(true);
+				var angle = lens.fieldOfView;
+				lens.fieldOfView = 68f;
+				foreach (var (name, yaw) in new[] { ("left", -90f), ("across", 180f), ("right", 90f), ("across-left", -130f), ("back-left", -55f), ("back-right", 55f) })
+				{
+					lens.transform.SetPositionAndRotation(new Vector3(yaw < 0f && yaw > -60f ? -8f : yaw == 55f ? 8f : -4f, 1.5f, -6.6f), Quaternion.Euler(1f, yaw, 0f));
+					yield return Shot(view.LocationId + "-door-" + name, 0.3f);
+				}
+				_game.Weather.Show(Fall.Snow, true);
+				_game.DayLight.Clouds = 1f;
+				_game.DayLight.Show(20);
+				lens.transform.SetPositionAndRotation(new Vector3(-4f, 1.5f, -6.6f), Quaternion.Euler(1f, 90f, 0f));
+				yield return Shot(view.LocationId + "-door-snow-evening", 0.3f);
+				_game.DayLight.Clouds = 0f;
+				_game.DayLight.Show(12);
+				_game.Weather.Show(Fall.Nothing, false);
+				lens.fieldOfView = angle;
+				foreach (var side in _game.Play.Across) side.SetActive(false);
 				_game.enabled = true;
 				_game.DayLight.enabled = true;
 				_screens.Overhead.enabled = true;
@@ -1129,6 +1256,12 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-service") >= 0)
 			{
 				yield return Service();
+				Application.Quit();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-door") >= 0)
+			{
+				yield return Door();
 				Application.Quit();
 				yield break;
 			}

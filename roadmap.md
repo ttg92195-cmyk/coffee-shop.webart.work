@@ -76,7 +76,7 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 19. Each phase says what its program records. A new kind of activity needs an id in `ActivityIds` and words in `JournalTexts`; a failure also needs a row in `Failure.All`.
 20. Without the program the thing still happens, but the owner sees less. That is why a program is worth buying.
-21. What another business game would need too goes into a package without words or prices of the coffee shop. A new embedded package needs its own `!/Packages/...` line in `.gitignore`, or git will not add it.
+21. What another business game would need too goes into a package without words or prices of the coffee shop. Every package has its own repository `IT-Kamianets/3d-unity-<name>`; the game takes it at a tag.
 
 ### Definition of done
 
@@ -232,7 +232,7 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Trap:** law and rates change every January. These are the rates of 2026. The draft for 2027 has a military levy of 954.60 and a social contribution of at least 2,100.12 [4], so read the final numbers before you build. Keep them in one place in `Catalog` with the year in the name.
 
 **Done 2026-12-28. What is different from the plan:**
-- The rates are in `Taxes2026.cs`, not in `Catalog`. Months are real since 2026-12-30. The tax of a month is paid until day 20 of the next one, also in group 3, where the law has quarters.
+- The rates are in `Taxes2026` of `3d-unity-business`, not in `Catalog`. Months are real since 2026-12-30. The tax of a month is paid until day 20 of the next one, also in group 3, where the law has quarters.
 - At 90% of the limit the shop moves to group 3 by itself, at once. Sales above the limit cost 15%. The way back is open only when a year begins. An old save with more than 10 people starts in group 3.
 - Group 2 refuses the eleventh person. Somebody from outside does not count.
 - Half time does 60% of the work for half of the wage. Work from outside comes every day and does 60%.

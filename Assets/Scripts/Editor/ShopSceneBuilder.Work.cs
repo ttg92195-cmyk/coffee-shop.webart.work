@@ -1,11 +1,14 @@
 using System.Collections.Generic;
 using ITKamianets.Engine.Character;
 using ITKamianets.Engine.CharacterView;
-using ITKamianets.Engine.Graybox;
 using ITKamianets.Engine.Graybox.EditorTools;
+using ITKamianets.Engine.Graybox;
+using ITKamianets.Engine.SimUi;
+using ITKamianets.Engine.Street.EditorTools;
 using ITKamianets.Engine.TopDown;
-using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine;
+using static ITKamianets.Engine.Street.EditorTools.StreetBuilder;
 
 namespace WebArtWork.CoffeeShop.EditorTools
 {
@@ -296,7 +299,9 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			play.Lens = lens;
 			play.Overhead = lens.GetComponent<OverheadCamera>();
 			BuildBlocks();
+			BuildOutdoors();
 			play.Room = BuildRoom();
+			play.Across = Outside.Across(Rows, game.Places, game.Weather.Cover.transform, lens);
 
 			var view = lens.gameObject.AddComponent<CharacterViewCamera>();
 			view.enabled = false;
@@ -342,13 +347,24 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var blocks = new GameObject("Blocks").transform;
 			Block(blocks, "Floor", new Vector3(0f, -0.5f, 0f), new Vector3(W * 2f + 2f, 1f, D * 2f + 2f));
 			Block(blocks, "Back", new Vector3(0f, 1.5f, D + 0.25f), new Vector3(W * 2f + 1f, 3f, 0.5f));
-			Block(blocks, "Front", new Vector3(0f, 1.5f, -D - 0.25f), new Vector3(W * 2f + 1f, 3f, 0.5f));
+			// Open where the door is.
+			const float doorLeft = ShopPlaces.DoorX - 0.88f, doorRight = ShopPlaces.DoorX + 0.88f;
+			Block(blocks, "Front1", new Vector3((-W - 0.5f + doorLeft) / 2f, 1.5f, -D - 0.12f), new Vector3(doorLeft + W + 0.5f, 3f, 0.24f));
+			Block(blocks, "Front2", new Vector3((doorRight + W + 0.5f) / 2f, 1.5f, -D - 0.12f), new Vector3(W + 0.5f - doorRight, 3f, 0.24f));
 			Block(blocks, "Left", new Vector3(-W - 0.25f, 1.5f, 0f), new Vector3(0.5f, 3f, D * 2f + 1f));
 			Block(blocks, "Right", new Vector3(W + 0.25f, 1.5f, 0f), new Vector3(0.5f, 3f, D * 2f + 1f));
 			Block(blocks, "Counter", new Vector3(2.3f, 1f, ShopPlaces.CounterZ), new Vector3(8.16f, 2f, 0.8f));
 			Block(blocks, "Kitchen", new Vector3(4.76f, 0.5f, BackZ), new Vector3(3.3f, 1f, 0.58f));
 			Block(blocks, "Stock", new Vector3(0.65f, 0.5f, BackZ), new Vector3(2.95f, 1f, 0.5f));
 			Block(blocks, "Cleaning", new Vector3(-1.75f, 0.5f, 4.75f), new Vector3(0.9f, 1f, 0.45f));
+		}
+
+		/// <summary>The street in front of the door, for every interior and every room from VRoom. Whoever goes farther has left.</summary>
+		static void BuildOutdoors()
+		{
+			var outdoors = new GameObject("Outdoors").transform;
+			Block(outdoors, "Ground", new Vector3(ShopPlaces.DoorX, -0.5f, -D - 6f), new Vector3(24f, 1f, 12f));
+			Block(outdoors, "PavementSign", new Vector3(-2.6f, 0.6f, -5.9f), new Vector3(0.6f, 1.2f, 0.5f));
 		}
 
 		/// <summary>From above the shop has no ceiling and two low walls. From inside it needs the rest, with big windows to the street.</summary>

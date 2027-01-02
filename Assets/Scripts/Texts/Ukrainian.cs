@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -1298,7 +1300,6 @@ namespace WebArtWork.CoffeeShop
 			["Client"] = "Гість",
 			["Be anybody in your shop"] = "Будьте ким завгодно у своїй кав’ярні",
 			["Work in a role, walk around as the owner, or come as a guest."] = "Працюйте в ролі, пройдіться як власник або зайдіть як гість.",
-			["Walk through your shop, with the reports on your tablet."] = "Пройдіться кав’ярнею зі звітами в планшеті.",
 			["Be a guest: choose, wait, drink and judge your own shop."] = "Станьте гостем: оберіть, зачекайте, випийте й оцініть.",
 			["Go in"] = "Зайти",
 			["Clean"] = "Чистота залу",
@@ -1358,6 +1359,11 @@ namespace WebArtWork.CoffeeShop
 			["In the queue"] = "У черзі",
 			["Here"] = "Тут",
 			["{0} m"] = "{0} м",
+			["The shop closes. I go out and wait in front of the door."] = "Кав’ярня зачиняється. Вийду й почекаю перед дверима.",
+			["A few more steps and I go away."] = "Ще кілька кроків, і я піду звідси.",
+			["A few more steps and I leave work."] = "Ще кілька кроків, і я піду з роботи.",
+			["You left the coffee shop"] = "Ви пішли з кав’ярні",
+			["You left work"] = "Ви пішли з роботи",
 			["The doors are closed now. Guests have to wait outside."] = "Двері зараз зачинені. Гості чекають надворі.",
 			["The queue is too long. Other guests turn around at the door now, and so do you."] = "Черга задовга. Інші гості зараз розвертаються біля дверей, і ви теж.",
 			["You are a guest today"] = "Сьогодні ви гість",
@@ -1599,6 +1605,16 @@ namespace WebArtWork.CoffeeShop
 			["Without a project: three ready rooms are in the tab Interior."] = "Без проєкту: три готові зали є на вкладці Інтер’єр.",
 			["Hire people"] = "Найняти людей",
 			["Find money"] = "Знайти гроші",
+			["Shifts"] = "Зміни",
+			["Who works now. The owner can take over any work."] = "Хто працює зараз. Власник може взяти на себе будь-яку роботу.",
+			["Take over"] = "Взяти на себе",
+			["You do this work now"] = "Зараз це робите ви",
+			["At work now: {0}"] = "Зараз на роботі: {0}",
+			["Nobody is at work"] = "Нікого немає на роботі",
+			["Finish"] = "Завершити",
+			["Finish this work"] = "Завершити цю роботу",
+			["Walk through your shop, see everything and take over any work."] = "Пройдіться кав’ярнею, дивіться на все й беріть на себе будь-яку роботу.",
+			["Debts are bigger than money"] = "Борги більші за гроші",
 			["The account is below zero"] = "Рахунок нижче нуля",
 			["Renovation: opens on {0}"] = "Ремонт: відкриття {0}",
 			["Your partners"] = "Ваші партнери",
@@ -1639,7 +1655,6 @@ namespace WebArtWork.CoffeeShop
 			["Investors"] = "Інвестори",
 			["Brand and ads"] = "Бренд і реклама",
 			["The workers are building. The doors open on {0}."] = "Робітники працюють. Двері відчиняться {0}.",
-			["{0}: soon"] = "{0}: скоро",
 			["The new interior is ready, the doors are open"] = "Новий інтер’єр готовий, двері відчинено",
 			["We close for a few days: our room gets a new look. See you soon!"] = "Ми зачиняємось на кілька днів: зала отримує новий вигляд. До зустрічі!",
 			["Fills croissants, cuts cakes and fills ice cream for the display."] = "Начиняє круасани, ріже торти й накладає морозиво для вітрини.",

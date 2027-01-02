@@ -1,4 +1,5 @@
 using System.Linq;
+using ITKamianets.Engine.Language;
 using NUnit.Framework;
 
 namespace WebArtWork.CoffeeShop.Tests
@@ -51,7 +52,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			for (var day = 0; day < 150 && business.State.Open; day++) business.Advance(Business.DayTicks);
 			Assert.IsFalse(business.State.Open, "It closes by itself");
 			Say.Use(Language.Ukrainian);
-			StringAssert.StartsWith("У цьому інтер’єрі", Say.Reason(business.State.ClosedReason, business));
+			StringAssert.StartsWith("У цьому інтер’єрі", ShopTexts.Reason(business.State.ClosedReason, business));
 			Say.Use(Language.English);
 		}
 

@@ -1,3 +1,4 @@
+using ITKamianets.Engine.Business;
 using System;
 using System.Collections.Generic;
 using ITKamianets.Engine.Journal;
@@ -34,7 +35,7 @@ namespace WebArtWork.CoffeeShop
 		const int FirstDays = 5;
 
 		/// <summary>The team changes at the change of the shift.</summary>
-		int SlotNow => WeekdayOf(Day) * 2 + (TickOfDay < HalfTicks ? 0 : 1);
+		int SlotNow => WeekPlan.Slot(WeekdayOf(Day), Clock.ShiftAt(State.Tick), Clock.Shifts);
 		long Week => (Day - 1 + WeekdayOf(1)) / 7;
 
 		static readonly string[] InHalves = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(Catalog.Roles, r => r.FirstDay), r => r.Id));

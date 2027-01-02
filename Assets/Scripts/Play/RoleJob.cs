@@ -1,4 +1,6 @@
 using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.Work;
 
 namespace WebArtWork.CoffeeShop

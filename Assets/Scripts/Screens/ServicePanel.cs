@@ -1,4 +1,6 @@
 using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
@@ -31,7 +33,7 @@ namespace WebArtWork.CoffeeShop
 			const float left = 30f, step = 92f;
 			var business = _game.Business;
 			var inner = panel.sizeDelta.x - left * 2f;
-			CrmLook.Header(_kit, panel, panel.sizeDelta.x, left, "Service", Say.It("How guests can order. You decide what your shop offers."), Catalog.PersonName(RoleIds.Owner), 84f);
+			CrmLook.Header(_kit, panel, panel.sizeDelta.x, left, "Service", Say.It("How guests can order. You decide what your shop offers."), Catalog.PersonName(RoleIds.Owner), left);
 			for (var i = 0; i < Rows.Length; i++)
 			{
 				var (option, name, about) = Rows[i];

@@ -1,5 +1,5 @@
 using System;
-using System.Globalization;
+using ITKamianets.Engine.Business;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -9,25 +9,24 @@ namespace WebArtWork.CoffeeShop
 	/// </summary>
 	public sealed partial class Business
 	{
-		static readonly DateTime Zero = new DateTime(1970, 1, 1);
 		/// <summary>Monday, 1 March 2027: for a business nobody gave a date.</summary>
 		const long UsualStart = 20878;
 
-		public static long NumberOf(DateTime date) => (long)(date.Date - Zero).TotalDays;
+		public static long NumberOf(DateTime date) => BusinessCalendar.NumberOf(date);
 
 		long FirstDate => State.StartDate == 0 ? UsualStart : State.StartDate;
 
-		public DateTime DateOn(long day) => Zero.AddDays(FirstDate + day - 1);
+		public DateTime DateOn(long day) => BusinessCalendar.DateOf(FirstDate, day);
 
 		/// <summary>The date as the player reads it, for example 30/12/2026.</summary>
-		public string Written(long day) => DateOn(day).ToString("dd'/'MM'/'yyyy", CultureInfo.InvariantCulture);
+		public string Written(long day) => BusinessCalendar.Written(DateOn(day));
 
 		/// <summary>0 for Monday. 1 January 1970 was a Thursday.</summary>
-		public int WeekdayOf(long day) => (int)((FirstDate + day + 2) % 7);
+		public int WeekdayOf(long day) => BusinessCalendar.WeekdayOf(FirstDate, day);
 
 		/// <summary>Every month has its own number, so two dates can be compared.</summary>
 		long MonthNumber(long day) => MonthNumber(DateOn(day));
-		static long MonthNumber(DateTime date) => date.Year * 12L + date.Month - 1;
+		static long MonthNumber(DateTime date) => BusinessCalendar.MonthNumber(date);
 
 		/// <summary>0 for March: the lists of the year begin with spring.</summary>
 		public int MonthIndex(long day) => MonthIndex(DateOn(day));
@@ -42,13 +41,7 @@ namespace WebArtWork.CoffeeShop
 			return DateTime.DaysInMonth(date.Year, date.Month);
 		}
 
-		/// <summary>Easter of the Ukrainian churches, by the old calendar.</summary>
-		static DateTime EasterOf(int year)
-		{
-			var d = (19 * (year % 19) + 15) % 30;
-			var e = (2 * (year % 4) + 4 * (year % 7) - d + 34) % 7;
-			return new DateTime(year, (d + e + 114) / 31, (d + e + 114) % 31 + 1).AddDays(13);
-		}
+		static DateTime EasterOf(int year) => BusinessCalendar.EasterOf(year);
 
 		/// <summary>The first day of a business that is at today with the day it has reached.</summary>
 		public static long FirstDateOf(BusinessState state, DateTime today) => state.StartDate != 0 ? state.StartDate : NumberOf(today) - state.Tick / DayTicks;
@@ -60,7 +53,7 @@ namespace WebArtWork.CoffeeShop
 			state.StartDate = firstDate;
 			var day = state.Tick / DayTicks;
 			// Months had 30 days before, counted from 0. What was billed stays billed.
-			var (then, now) = (day / MonthDays, MonthNumber(Zero.AddDays(firstDate + day)));
+			var (then, now) = (day / MonthDays, MonthNumber(BusinessCalendar.DateOf(firstDate, day + 1)));
 			if (state.BilledMonth >= 0)
 			{
 				state.OwedFrom = state.BilledMonth * MonthDays + 1;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ITKamianets.Engine.Business;
 using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Social;
@@ -61,7 +62,10 @@ namespace WebArtWork.CoffeeShop
 		public const int NightTicks = 30;
 		public const int DayTicks = OpenTicks + NightTicks;
 		/// <summary>One game minute is one real second.</summary>
-		public const double TickMs = 1000;
+		public const double TickMs = BusinessClock.TickMs;
+
+		/// <summary>The same numbers as one clock: it works out days, hours and shifts.</summary>
+		public static readonly BusinessClock Clock = new BusinessClock(OpeningHour, OpenHours, NightTicks, 2, HourTicks);
 
 		public const int QueueLimit = 8;
 		public const int BigTeam = 5;
@@ -104,21 +108,12 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- Reading ----
 
-		public long Day => State.Tick / DayTicks + 1;
-		int TickOfDay => (int)(State.Tick % DayTicks);
+		public long Day => Clock.DayAt(State.Tick);
+		int TickOfDay => Clock.TickOfDay(State.Tick);
 		public bool IsNight => TickOfDay >= OpenTicks;
 
 		/// <summary>The time on the shop's clock, in hours from 0 to 24.</summary>
-		public double ClockHours
-		{
-			get
-			{
-				var tick = TickOfDay;
-				if (tick < OpenTicks) return OpeningHour + tick / (double)HourTicks;
-				var hours = OpeningHour + OpenHours + (tick - OpenTicks) * (24.0 - OpenHours) / NightTicks;
-				return hours >= 24 ? hours - 24 : hours;
-			}
-		}
+		public double ClockHours => Clock.HoursAt(State.Tick);
 
 		public bool HasSoftware(string id)
 		{
@@ -539,7 +534,7 @@ namespace WebArtWork.CoffeeShop
 			if ((s.SupplyMinutes | s.BookMinutes) != 0) UseMinutes();
 			s.Tick++;
 			if ((tick + 1) % HourTicks == 0) EndHour();
-			if (tick + 1 == OpenTicks) EndDay(listener);
+			if (tick == OpenTicks - 1) EndDay(listener);
 		}
 
 		/// <summary>Somebody comes in and queues, or sees the queue and goes. The number of a stranger is the next one; a regular brings their own.</summary>

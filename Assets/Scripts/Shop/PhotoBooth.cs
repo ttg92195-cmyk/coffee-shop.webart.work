@@ -117,7 +117,11 @@ namespace WebArtWork.CoffeeShop
 			transform.SetPositionAndRotation(new Vector3(view[0], view[1], view[2]), Quaternion.Euler(view[4], view[3], 0f));
 			_camera.fieldOfView = view[5];
 			_camera.targetTexture = photo;
+			// A photo is taken by a phone in the shop, from where the player stood: without the haze of the street.
+			var haze = RenderSettings.fog;
+			RenderSettings.fog = false;
 			_camera.Render();
+			RenderSettings.fog = haze;
 			_camera.targetTexture = null;
 			layout.ShowInside(room, inside && current == layout);
 			if (current == layout) return;

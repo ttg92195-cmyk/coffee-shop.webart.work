@@ -1,3 +1,4 @@
+using ITKamianets.Engine.People;
 using System;
 using System.Collections.Generic;
 using ITKamianets.Engine.Journal;

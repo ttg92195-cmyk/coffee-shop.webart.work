@@ -1,6 +1,8 @@
 using ITKamianets.Engine.Devices;
-using UnityEngine;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {

@@ -1,8 +1,10 @@
 using System;
-using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Journal.UI;
-using UnityEngine;
+using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {

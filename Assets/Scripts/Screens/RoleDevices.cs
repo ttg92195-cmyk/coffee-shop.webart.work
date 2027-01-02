@@ -1,10 +1,13 @@
-using System;
 using System.Collections.Generic;
+using System;
 using ITKamianets.Engine.Devices;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.UI;
+using ITKamianets.Engine.VRoom;
 using ITKamianets.Engine.Work;
-using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -57,6 +60,9 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>The manager and the owner have a tablet, everybody else takes out a phone.</summary>
+		/// <summary>The owner has the tablet with them, whatever they do.</summary>
+		Kind InHand => Play.AsOwner && Of(Play.RoleId) == Kind.Phone ? Kind.Tablet : Of(Play.RoleId);
+
 		public static bool HasTablet(string roleId) => Of(roleId) == Kind.Tablet;
 
 		/// <summary>Whose tablet tells what went wrong.</summary>
@@ -111,13 +117,13 @@ namespace WebArtWork.CoffeeShop
 		public void Open()
 		{
 			Close();
-			switch (Of(Play.RoleId))
+			switch (InHand)
 			{
 				case Kind.Screen: Mount(); break;
 				case Kind.Watch: _hand = Hand("Watch", WatchSize, WatchSize, 2.6f); break;
 				case Kind.Tablet: 
 					_hand = Hand("TabletInHand", TabletWidth, TabletHeight, 1.6f);
-					Handheld.Dot("Camera", _hand, _hand.sizeDelta.x / 2f - 4f, 9f, 8f, Palette.Muted);
+					HandDevice.Dot("Camera", _hand, _hand.sizeDelta.x / 2f - 4f, 9f, 8f, Palette.Muted);
 					break;
 				default: _hand = Hand("PhoneInHand", PhoneWidth, PhoneHeight, 2.4f); break;
 			}
@@ -129,6 +135,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			_held.PutAway();
 			_live.Clear();
+			if (_replaced != null && _replaced.Root != null) _replaced.Root.gameObject.SetActive(true);
+			_replaced = null;
 			if (_stand != null) UnityEngine.Object.Destroy(_stand.gameObject);
 			_stand = null;
 			if (_hand != null) UnityEngine.Object.Destroy(_hand.gameObject);
@@ -143,6 +151,47 @@ namespace WebArtWork.CoffeeShop
 
 		/// <summary>The rail with the cups on top of the coffee machine ends here.</summary>
 		const float MachineTop = 1.73f;
+
+		/// <summary>The till from VRoom has a picture of a program on it, which nobody can use. While the player works there, a real one stands in its place.</summary>
+		VRoomThing _replaced;
+
+		/// <summary>The piece of a room from VRoom that belongs to this place; null in the interiors of the game.</summary>
+		VRoomThing PieceAt(string tag, Vector3 place)
+		{
+			VRoomThing nearest = null;
+			if (_game.Layout.VRoom == null) return null;
+			foreach (var thing in _game.Layout.VRoom.Things)
+				if (RoomTags.Of(thing.Model) == tag && (nearest == null || (thing.Root.position - place).sqrMagnitude < (nearest.Root.position - place).sqrMagnitude)) nearest = thing;
+			return nearest;
+		}
+
+		/// <summary>A part of the stand, in metres from the counter at <paramref name="floor"/>; it looks where the screen looks.</summary>
+		Transform Stand(string name, Vector3 at, Quaternion turn, Vector3 size, Color colour)
+		{
+			var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+			part.name = name;
+			UnityEngine.Object.Destroy(part.GetComponent<Collider>());
+			part.GetComponent<Renderer>().sharedMaterial = Palette.Paint(_game.Crowd.Basis, colour);
+			part.transform.SetParent(_stand);
+			part.transform.SetPositionAndRotation(at, turn);
+			part.transform.localScale = size;
+			return part.transform;
+		}
+
+		/// <summary>A foot for the screen of the till and the card reader for guests next to it, on a counter of this height.</summary>
+		void TillStand(Vector3 screen, Vector3 way, float counter)
+		{
+			var turn = Quaternion.LookRotation(way);
+			var right = Vector3.Cross(Vector3.up, way);
+			var under = new Vector3(screen.x, counter, screen.z) + way * 0.05f;
+			Stand("Foot", under + Vector3.up * 0.01f, turn, new Vector3(0.26f, 0.02f, 0.2f), Palette.Muted);
+			var high = Mathf.Max(0.02f, screen.y - counter - 0.03f);
+			Stand("Neck", under + Vector3.up * (high / 2f), turn, new Vector3(0.05f, high, 0.03f), Palette.Muted);
+			// It lies on the side of the guests and looks at them.
+			var reader = under + right * 0.33f + way * 0.08f;
+			Stand("Reader", reader + Vector3.up * 0.04f, turn * Quaternion.Euler(-18f, 0f, 0f), new Vector3(0.09f, 0.03f, 0.17f), Palette.Ink);
+			Stand("ReaderScreen", reader + Vector3.up * 0.057f, turn * Quaternion.Euler(-18f, 0f, 0f), new Vector3(0.07f, 0.004f, 0.06f), Palette.MorningSky);
+		}
 		static readonly Vector2 Units = new Vector2(720f, 520f);
 
 		void Mount()
@@ -159,12 +208,13 @@ namespace WebArtWork.CoffeeShop
 			_screen = MountedScreen.Create("RoleScreen", _stand, role == RoleIds.Barista ? 0.66f : role == RoleIds.Cashier ? 0.47f : 0.48f, Units, body);
 			Vector3 place;
 			var lean = 0f;
+			var top = PieceAt(RoomTags.Machine, spot.transform.position)?.Top ?? MachineTop;
 			switch (role)
 			{
 				case RoleIds.Barista:
 					// Fixed on the rail of the machine and tilted down to the face: it never turns, and the hands stay free under it. In a room of VRoom the place is at the front already.
 					place = spot.transform.position - way * (_game.Layout.Plan is StandardPlan ? 0.2f : 0f);
-					place.y = MachineTop + _screen.Size.y / 2f + 0.02f;
+					place.y = top + _screen.Size.y / 2f + 0.02f;
 					lean = 24f;
 					break;
 				case RoleIds.Cashier:
@@ -172,6 +222,11 @@ namespace WebArtWork.CoffeeShop
 					place = spot.transform.position - way * 0.09f;
 					place.y = Mathf.Max(spot.transform.position.y - 0.05f, 1.2f);
 					lean = -56f;
+					_replaced = PieceAt(RoomTags.Till, spot.transform.position);
+					if (_replaced == null) break;
+					_replaced.Root.gameObject.SetActive(false);
+					place.y = _replaced.Piece.Y + 0.2f;
+					TillStand(place, way, _replaced.Piece.Y);
 					break;
 				default:
 					// On the wall over the ingredients and under the shelf, where every bowl and bag is in reach.
@@ -190,7 +245,7 @@ namespace WebArtWork.CoffeeShop
 					UnityEngine.Object.Destroy(foot.GetComponent<Collider>());
 					foot.GetComponent<Renderer>().sharedMaterial = body;
 					foot.transform.SetParent(_stand);
-					foot.transform.SetPositionAndRotation(new Vector3(place.x, MachineTop + 0.03f, place.z) + Vector3.Cross(Vector3.up, way) * (side * 0.2f) + way * 0.13f, Quaternion.LookRotation(way));
+					foot.transform.SetPositionAndRotation(new Vector3(place.x, top + 0.03f, place.z) + Vector3.Cross(Vector3.up, way) * (side * 0.2f) + way * 0.13f, Quaternion.LookRotation(way));
 					foot.transform.localScale = new Vector3(0.05f, 0.08f, 0.05f);
 				}
 			}
@@ -200,7 +255,7 @@ namespace WebArtWork.CoffeeShop
 
 		RectTransform Hand(string name, float width, float height, float corner)
 		{
-			var body = name == "Watch" ? _kit.Card(name, _safe, 0, 0, width, height, Palette.Ink, corner) : Handheld.Shell(_kit, name, _safe, width, height, corner, 4f);
+			var body = name == "Watch" ? _kit.Card(name, _safe, 0, 0, width, height, Palette.Ink, corner) : HandDevice.Shell(_kit, name, _safe, width, height, corner, 4f);
 			body.anchorMin = body.anchorMax = body.pivot = Vector2.zero;
 			body.GetComponent<Image>().raycastTarget = false;
 			body.anchoredPosition = new Vector2(24f, -height - 40f);
@@ -246,7 +301,7 @@ namespace WebArtWork.CoffeeShop
 				Task(_page, Units.x, Units.y, 30);
 				return;
 			}
-			var kind = Of(Play.RoleId);
+			var kind = InHand;
 			var watch = kind == Kind.Watch;
 			var edge = watch ? Strap : kind == Kind.Tablet ? TabletEdge : PhoneEdge;
 			var size = _hand.sizeDelta - Vector2.one * edge * 2f;
@@ -258,12 +313,13 @@ namespace WebArtWork.CoffeeShop
 			}
 			else if (kind == Kind.Tablet)
 			{
-				Task(_page, size.x, size.y, 24);
+				// The pages of a phone are long lists: smaller words, so that all of it is on the tablet too.
+				Task(_page, size.x, size.y, Of(Play.RoleId) == Kind.Phone ? 20 : 24);
 			}
 			else
 			{
 				Task(_page, size.x, size.y, 22);
-				Handheld.Dot("Camera", _page, size.x / 2f - 7f, 9f, 14f, Color.black);
+				HandDevice.Dot("Camera", _page, size.x / 2f - 7f, 9f, 14f, Color.black);
 				var home = _kit.Card("Home", _page, size.x / 2f - 50f, size.y - 11f, 100f, 5f, Palette.Ink, 0.2f);
 				home.GetComponent<Image>().raycastTarget = false;
 			}
@@ -279,7 +335,7 @@ namespace WebArtWork.CoffeeShop
 			const float edge = 22f;
 			var inner = width - edge * 2f;
 			// A phone has its camera and the time above the title.
-			var phone = Of(Play.RoleId) == Kind.Phone;
+			var phone = InHand == Kind.Phone;
 			var above = phone ? 26f : 0f;
 			var bar = size * 2.2f;
 			var header = _kit.Card("Header", page, 0, 0, width, bar + above, Color.white);
@@ -456,7 +512,7 @@ namespace WebArtWork.CoffeeShop
 
 		void Posts(RectTransform page, float x, float y, float width, int size)
 		{
-			for (var i = 0; i < Business.PlanDays; i++)
+			for (var i = 0; i < Business.PlanDays && y + size * 2f < page.sizeDelta.y; i++)
 			{
 				var day = Business.Day + i;
 				var state = Line(page, Business.Written(day).Substring(0, 5), x, ref y, width, size);

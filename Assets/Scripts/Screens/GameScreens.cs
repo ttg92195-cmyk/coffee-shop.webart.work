@@ -1,12 +1,14 @@
-using System;
 using System.Collections.Generic;
+using System;
 using ITKamianets.Engine.Devices;
 using ITKamianets.Engine.Input;
 using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.TopDown;
 using ITKamianets.Engine.UI;
-using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -17,7 +19,7 @@ namespace WebArtWork.CoffeeShop
 		public OverheadCamera Overhead;
 		public Camera Lens;
 
-		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service, Brand, Posts, Dashboard, Stock, Recipes }
+		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service, Brand, Posts, Dashboard, Stock, Recipes, Shifts }
 
 		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the tablets of the manager and the owner, the page on the device of everybody.
 		/// The brand is on those of the owner, the manager and the marketing specialist.</summary>
@@ -34,7 +36,8 @@ namespace WebArtWork.CoffeeShop
 			switch (roleId)
 			{
 				case RoleIds.Manager: return new[] { Place.Dashboard, Place.Shop, Place.Stock, Place.Brand, Place.Posts, Place.Alerts, Place.Page };
-				case RoleIds.Owner: return new[] { Place.Dashboard, Place.Reports, Place.Stock, Place.Brand, Place.Posts, Place.Alerts, Place.Service, Place.Page };
+				// Everything the devices of the team have, and more.
+				case RoleIds.Owner: return new[] { Place.Dashboard, Place.Shop, Place.Shifts, Place.Reports, Place.Stock, Place.Recipes, Place.Service, Place.Brand, Place.Posts, Place.Alerts, Place.Page };
 				case RoleIds.Marketing: return new[] { Place.Page, Place.Posts, Place.Brand };
 				case RoleIds.Client: return new[] { Place.Visit, Place.Page };
 				case RoleIds.Purchasing: return new[] { Place.Stock, Place.Page };
@@ -65,10 +68,13 @@ namespace WebArtWork.CoffeeShop
 		WorksView _worksView;
 		BrandView _brandView;
 		RectTransform _money;
+		RectTransform _doors;
 		readonly Dictionary<Place, Button> _nav = new Dictionary<Place, Button>();
 		RectTransform _safe;
 		RectTransform _panel;
 		RectTransform _goals;
+		/// <summary>The first steps show the button that opens the shop.</summary>
+		bool _goalsOpen;
 		RectTransform _message;
 		RectTransform _alert;
 		string _alertId;
@@ -117,7 +123,7 @@ namespace WebArtWork.CoffeeShop
 			_brandView = new BrandView(_kit, Game);
 			Game.PreviewLeft += () => Open(Place.Interior);
 			_play = new PlayScreen(_kit, Game, Lens, canvas.transform, _safe);
-			_play.DeviceAsked += () => OpenDevice(Game.Play.RoleId);
+			_play.DeviceAsked += () => OpenDevice(Game.Play.DeviceOf);
 			Game.Play.Started += () =>
 			{
 				_panels.LastVisit = null;
@@ -165,13 +171,13 @@ namespace WebArtWork.CoffeeShop
 				_nextNews = Time.unscaledTime + 8f;
 				_floaters.Banner(JournalTexts.Title(activity) + (activity.PersonName != null ? ": " + Say.It(activity.PersonName) : "") + (activity.Money < 0 ? "  " + UiKit.Money(activity.Money) : ""), activity.Negative ? Palette.Danger : Palette.Good);
 			};
-			Game.OtherClosed += reason => ShowMessage("The other shop is closed", Say.Reason(reason, Game.Business), "Go to the other shop", () => Game.GoToOther());
+			Game.OtherClosed += reason => ShowMessage("The other shop is closed", ShopTexts.Reason(reason, Game.Business), "Go to the other shop", () => Game.GoToOther());
 			Game.Restarted += ShowWelcome;
 			Game.Claimed += money => _floaters.Banner(money > 0 ? Say.It("Came back: {0}", UiKit.Money(money)) : Say.It("Nothing came back"), money > 0 ? Palette.Good : Palette.Danger);
 			Rebuild();
 			if (Game.IsNew) ShowWelcome();
 			else if (!Game.CanSave) ShowMessage("Please update the game", "Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved.", "I understand", null);
-			else if (Game.Business.State.ClosedReason != null) ShowMessage("The shop is closed", Say.Reason(Game.Business.State.ClosedReason, Game.Business), "Go to the shop", () => Open(Place.Shop));
+			else if (Game.Business.State.ClosedReason != null) ShowMessage("The shop is closed", ShopTexts.Reason(Game.Business.State.ClosedReason, Game.Business), "Go to the shop", () => Open(Place.Shop));
 		}
 
 		void FitSafeArea()
@@ -239,13 +245,22 @@ namespace WebArtWork.CoffeeShop
 		void ShowShift(ShiftSummary shift)
 		{
 			_showVisitAt = 0f;
+			if (shift.GoesOn)
+			{
+				if (shift.Tasks > 0) _floaters.Banner(Say.It("Tasks done: {0}", shift.Tasks) + ".  " + Say.It("Quality: {0}%", Math.Round(shift.Quality * 100)), Palette.Good);
+				return;
+			}
 			ShowManaging(true);
 			if (shift.Visit != null)
 			{
 				ShowMessage("Your visit is over", Say.It("You ordered: {0}", VisitTexts.What(shift.Visit)) + "\n" + Say.It("Time in the queue: {0} min", shift.Visit.Waited) + "\n" + Say.It("Your honest review: {0} of 5", shift.Visit.Stars) + "\n" + Say.It("You remember most: {0}", Say.It(Panels.Remembers(shift.Visit.Reason))), "Back to the business", null);
 				return;
 			}
-			if (shift.Tasks == 0) return;
+			if (shift.Tasks == 0)
+			{
+				if (shift.WalkedOut) _floaters.Banner(Say.It(shift.RoleId == RoleIds.Client ? "You left the coffee shop" : "You left work"), Palette.Brand);
+				return;
+			}
 			var known = string.Join(", ", shift.Mastered.ConvertAll(s => Say.It(s.Name)));
 			var lines = Say.It("Role: {0}", Say.It(Catalog.PersonName(shift.RoleId))) + "\n" + Say.It("Tasks done: {0}", shift.Tasks) + "\n" + Say.It("Quality: {0}%", Math.Round(shift.Quality * 100));
 			if (shift.Money > 0) lines += "\n" + Say.It("Sales and tips by your hands: {0}", UiKit.Money(shift.Money));
@@ -258,8 +273,8 @@ namespace WebArtWork.CoffeeShop
 
 		void ShowClosed(string reason)
 		{
-			if (Game.Business.NeedsMoney) ShowMessage("The shop is closed", Say.Reason(reason, Game.Business), "Find money", OpenMoney);
-			else ShowMessage("The shop is closed", Say.Reason(reason, Game.Business), "Go to the shop", () => Open(Place.Shop));
+			if (Game.Business.NeedsMoney) ShowMessage("The shop is closed", ShopTexts.Reason(reason, Game.Business), "Find money", OpenMoney);
+			else ShowMessage("The shop is closed", ShopTexts.Reason(reason, Game.Business), "Go to the shop", () => Open(Place.Shop));
 		}
 
 		/// <summary>Own money and investors, on the tablet of the owner.</summary>
@@ -276,7 +291,7 @@ namespace WebArtWork.CoffeeShop
 			Current = place;
 			Game.Play.OnDevice = false;
 			// These have no other place than a device.
-			Holder = place == Place.Shop || place == Place.Stock ? RoleIds.Manager : place == Place.Dashboard || place == Place.Reports || place == Place.Alerts || place == Place.Service || place == Place.Brand ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : place == Place.Page || place == Place.Posts ? RoleIds.Marketing : null;
+			Holder = place == Place.Shop || place == Place.Shifts || place == Place.Stock || place == Place.Dashboard || place == Place.Reports || place == Place.Alerts || place == Place.Service || place == Place.Brand ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : place == Place.Page || place == Place.Posts ? RoleIds.Marketing : null;
 			Game.EndPreview();
 			Rebuild();
 		}
@@ -284,11 +299,11 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The phone or the tablet around the panel, with the apps of that person.</summary>
 		RectTransform BuildDevice()
 		{
-			_device = RoleDevices.HasTablet(Holder) ? new Tablet(_kit, _safe, Catalog.PersonName(Holder), BrandView.NameOf(Game.Business)) : (Handheld)new Phone(_kit, _safe, AppsOf(Holder).Length);
+			_device = RoleDevices.HasTablet(Holder) ? new Tablet(_kit, _safe, Catalog.PersonName(Holder), BrandView.NameOf(Game.Business), AppsOf(Holder).Length, new Vector2(Panels.Width, Panels.Height)) : (HandDevice)new Phone(_kit, _safe, AppsOf(Holder).Length);
 			var body = _device.Body;
 			body.anchorMin = body.anchorMax = body.pivot = Playing ? new Vector2(0.5f, 0.5f) : new Vector2(1f, 0.5f);
 			body.anchoredPosition = Playing ? Vector2.zero : new Vector2(-24f, 0f);
-			foreach (var app in AppsOf(Holder)) _device.AddApp(app, app == Current, BadgeOf(app), () => OpenApp(app));
+			foreach (var app in AppsOf(Holder)) _device.AddApp(app.ToString(), app == Current, BadgeOf(app), () => OpenApp(app));
 			_device.AddPutAway(() => Open(Place.None));
 			return body;
 		}
@@ -301,7 +316,7 @@ namespace WebArtWork.CoffeeShop
 			return app == Place.Stock && business.SomethingRunsOut || app == Place.Reports && business.HasLateBill ? "!" : "";
 		}
 
-		Handheld _device;
+		HandDevice _device;
 
 		void OpenApp(Place app)
 		{
@@ -353,10 +368,10 @@ namespace WebArtWork.CoffeeShop
 					if (live != null) _kit.Crm(crm, live);
 					// A page that was opened is read: its number goes away, and new ones come while it is open.
 					if (device != null && device == _device)
-						foreach (var app in AppsOf(Holder)) device.ShowBadge(app, BadgeOf(app));
+						foreach (var app in AppsOf(Holder)) device.ShowBadge(app.ToString(), BadgeOf(app));
 				};
-				// A phone is put away from its dock.
-				if (!(_device is Phone)) _kit.Crm(crm, () => _kit.Button(_panel, "X", Panels.Width - 72, 20, 52, 52, UiKit.Look.Quiet, () => Open(Place.None), 24).transform.SetAsLastSibling());
+				// A device is put away as a whole: nothing on its screen closes it.
+				if (_device == null) _kit.Crm(crm, () => _kit.Button(_panel, "X", Panels.Width - 72, 20, 52, 52, UiKit.Look.Quiet, () => Open(Place.None), 24).transform.SetAsLastSibling());
 			}
 			BuildGoals();
 			BuildOther();
@@ -376,6 +391,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (_goals != null) Destroy(_goals.gameObject);
 			_goals = null;
+			_goalsOpen = false;
 			if (Playing || Game.Preview != null) return;
 			var business = Game.Business;
 			var steps = new (string text, bool done, Place place)[]
@@ -387,6 +403,7 @@ namespace WebArtWork.CoffeeShop
 			};
 			var next = Array.FindIndex(steps, s => !s.done);
 			if (next < 0) return;
+			_goalsOpen = steps[next].place == Place.Shop;
 
 			_goals = _kit.Card("FirstSteps", _safe, 24, LeftTop, 380, 78 + steps.Length * 60, Palette.Cream);
 			_kit.Text(_goals, "First steps", 26, 14, 330, 44, 28, Palette.Brand, TextAnchor.MiddleLeft, true, false);
@@ -578,7 +595,7 @@ namespace WebArtWork.CoffeeShop
 			_signs.Update();
 			_worksView.Update();
 			_brandView.Update();
-			if (Playing && Holder == null && _message == null && input.Player.ToggleView.WasPressedThisFrame()) OpenDevice(Game.Play.RoleId);
+			if (Playing && Holder == null && _message == null && input.Player.ToggleView.WasPressedThisFrame()) OpenDevice(Game.Play.DeviceOf);
 			// The review comes when the cup is empty.
 			if (_showVisitAt > 0f && Time.unscaledTime >= _showVisitAt && Game.Play.CanTakeDevice)
 			{
@@ -599,10 +616,11 @@ namespace WebArtWork.CoffeeShop
 				ShowOther();
 				ShowAlert();
 				_works.Update();
-				if (_money != null != WantsMoney) BuildMoney();
+				if (_money != null != WantsMoney || _doors != null != WantsDoors) BuildMoney();
 				_device?.ShowTime(Game.Business.ClockHours);
 				// Menu, stock and alerts are the work of a manager, the page that of marketing.
-				if (Playing && Holder != null && (Holder == RoleIds.Manager && Current != Place.Page || Holder == RoleIds.Marketing)) Game.Business.PlayerWorks();
+				var works = Playing && Game.Play.AsOwner ? Game.Play.RoleId : Holder;
+				if (Playing && Holder != null && (works == RoleIds.Manager && Current != Place.Page || works == RoleIds.Marketing)) Game.Business.PlayerWorks();
 				_panelLive?.Invoke();
 			}
 			_floaters.Update(Game.Staff.Tags);
@@ -617,7 +635,7 @@ namespace WebArtWork.CoffeeShop
 			if (_alert != null) Destroy(_alert.gameObject);
 			_alert = null;
 			if (idle == null) return;
-			_alert = _kit.Card("Alert", _safe, 24, LeftTop + (_goals == null ? 0 : 332) + _works.Height + (_money == null ? 0 : 144), 380, 164, Palette.Cream);
+			_alert = _kit.Card("Alert", _safe, 24, LeftTop + (_goals == null ? 0 : 332) + _works.Height + (_money == null ? 0 : 144) + (_doors == null ? 0 : 144), 380, 164, Palette.Cream);
 			_kit.Text(_alert, Say.It("{0}: on the phone", Say.It(idle.Name)), 24, 10, 332, 38, 26, Palette.Danger, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(_alert, idle.RoleId == RoleIds.Barista || idle.RoleId == RoleIds.Cashier ? "The queue stands still and guests leave." : "The work is not done now.", 24, 48, 332, 34, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			_kit.Button(_alert, "Back to work, please!", 18, 92, 344, 56, UiKit.Look.Accent, () => Game.Talk(idle.Id), 25).name = "Call back";
@@ -626,14 +644,28 @@ namespace WebArtWork.CoffeeShop
 
 		bool WantsMoney => !Playing && Game.Preview == null && Game.Business.NeedsMoney;
 
-		/// <summary>The account is below zero: where money can come from.</summary>
+		/// <summary>Not while the first steps have a button of their own for it.</summary>
+		bool WantsDoors => !Playing && !_goalsOpen && Game.Preview == null && !Game.Business.State.Open && Game.Business.CanOpen;
+
+		/// <summary>A closed shop: one button opens it. And no money: where it can come from.</summary>
 		void BuildMoney()
 		{
+			if (_doors != null) DestroyImmediate(_doors.gameObject);
 			if (_money != null) DestroyImmediate(_money.gameObject);
-			_money = null;
+			_doors = _money = null;
+			var top = LeftTop + (_goals == null ? 0 : 332) + _works.Height;
+			if (WantsDoors)
+			{
+				_doors = _kit.Card("ClosedShop", _safe, 24, top, 380, 132, Palette.Cream);
+				_kit.Text(_doors, "The shop is closed", 24, 10, 332, 40, 25, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Button(_doors, "Open the shop", 18, 58, 344, 58, UiKit.Look.Primary, Game.OpenShop, 25).name = "OpenDoors";
+				top += 144;
+				if (_message != null) _message.SetAsLastSibling();
+			}
 			if (!WantsMoney) return;
-			_money = _kit.Card("NoMoney", _safe, 24, LeftTop + (_goals == null ? 0 : 332) + _works.Height, 380, 132, Palette.Cream);
-			_kit.Text(_money, "The account is below zero", 24, 10, 332, 40, 25, Palette.Danger, TextAnchor.MiddleLeft, true, false);
+			_money = _kit.Card("NoMoney", _safe, 24, top, 380, 132, Palette.Cream);
+			// The shop may have cash and still owe more than that.
+			_kit.Text(_money, Game.Business.State.Cash < 0 ? "The account is below zero" : "Debts are bigger than money", 24, 10, 332, 40, 25, Palette.Danger, TextAnchor.MiddleLeft, true, false);
 			_kit.Button(_money, "Find money", 18, 58, 344, 58, UiKit.Look.Danger, OpenMoney, 25).name = "Find money";
 			if (_message != null) _message.SetAsLastSibling();
 		}

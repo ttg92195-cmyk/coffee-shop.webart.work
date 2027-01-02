@@ -1,5 +1,7 @@
-using System;
 using System.Collections.Generic;
+using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.UI;
 using UnityEngine;
 
@@ -26,12 +28,21 @@ namespace WebArtWork.CoffeeShop
 			else if (roleId == RoleIds.Chef) cards.AddRange(ChefJob.Cards());
 			else
 				foreach (var drink in Business.DrinksOnBoard) cards.Add((Business.NameOf(drink), Amounts(drink.Recipe)));
-			var row = Mathf.Min(92f, (panel.sizeDelta.y - y - 16f) / Mathf.Max(1, cards.Count));
+			if (roleId == RoleIds.Owner)
+			{
+				cards.Add((Business.ItemName(Business.DessertLine), Amounts(Catalog.DessertRecipe)));
+				cards.AddRange(ChefJob.Cards());
+			}
+			// Everything of the shop needs two columns.
+			var columns = cards.Count > 8 && width > 640f ? 2 : 1;
+			var rows = Mathf.Max(1, Mathf.CeilToInt(cards.Count / (float)columns));
+			var row = Mathf.Min(92f, (panel.sizeDelta.y - y - 16f) / rows);
+			width = (width - (columns - 1) * 8f) / columns;
 			for (var i = 0; i < cards.Count; i++)
 			{
 				var (name, parts) = cards[i];
 				var high = row - 8f;
-				var card = _kit.Card("Recipe", panel, x, y + i * row, width, high, Palette.Oat);
+				var card = _kit.Card("Recipe", panel, x + i / rows * (width + 8f), y + i % rows * row, width, high, Palette.Oat);
 				_kit.Raw(card, name, 18, 2, width - 36, high * 0.46f, 25, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 				_kit.Raw(card, parts, 18, high * 0.47f, width - 36, high * 0.48f, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			}

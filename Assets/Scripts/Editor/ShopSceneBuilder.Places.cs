@@ -1,14 +1,15 @@
 using System.Collections.Generic;
 using ITKamianets.Engine.Graybox.EditorTools;
+using ITKamianets.Engine.Street.EditorTools;
+using ITKamianets.Engine.Street;
 using UnityEngine;
+using static ITKamianets.Engine.Street.EditorTools.StreetBuilder;
 
 namespace WebArtWork.CoffeeShop.EditorTools
 {
 	/// <summary>The five streets: only what stands around the shop differs, the shop itself is the same.</summary>
 	public static partial class ShopSceneBuilder
 	{
-		const float RoadHeight = -0.15f;
-
 		static PlaceView[] Places(Transform world)
 		{
 			var views = new List<PlaceView>();
@@ -68,16 +69,6 @@ namespace WebArtWork.CoffeeShop.EditorTools
 
 			foreach (var view in views) view.gameObject.SetActive(view.LocationId == LocationIds.Estate);
 			return views.ToArray();
-		}
-
-		static void Building(Transform parent, string id, Vector3 position, float size) =>
-			StreetModels.Place(ShapeKit.Group(parent, "Building", position, 0f, "buildings/" + id), id, size: size);
-
-		static void Car(Transform parent, Vector3 position, string colours)
-		{
-			var car = ShapeKit.Group(parent, "Car", position, 0f, "vehicles/car");
-			// On the road, which is lower than the pavement, with the nose to the right.
-			StreetModels.Place(car, "car", colours, yaw: -90f, smoothness: 0.5f).transform.localPosition = new Vector3(0f, RoadHeight, 0f);
 		}
 	}
 }

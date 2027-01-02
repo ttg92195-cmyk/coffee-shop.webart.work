@@ -1,6 +1,8 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.Work;
 
 namespace WebArtWork.CoffeeShop
@@ -47,6 +49,8 @@ namespace WebArtWork.CoffeeShop
 		public event Action Joined;
 		/// <summary>Whether the drink stands on the counter already; without a scene it always does.</summary>
 		public Func<bool> IsHanded;
+		/// <summary>Whether the player is on the street; without a scene always.</summary>
+		public Func<bool> IsOutside;
 		public Visit LastVisit { get; private set; }
 		/// <summary>A visit is over, a good or a bad one.</summary>
 		public event Action<Visit> Over;
@@ -64,6 +68,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			var visit = Business.Visit;
 			if (visit != null && (visit.State == VisitState.Left || visit.State == VisitState.SoldOut)) End(visit);
+			// The doors shut before anything was ordered: there is nothing to choose any more.
+			else if (visit == null && Steps.Count > 0 && !Running && !Business.DoorsAreOpen) _over = true;
 			base.Update(seconds);
 		}
 
@@ -81,7 +87,7 @@ namespace WebArtWork.CoffeeShop
 			_wayStep = _join = _sit = _howStep = _drinkStep = _snackStep = _timeStep = _whereStep = _order = _take = null;
 			if (!Business.DoorsAreOpen)
 			{
-				Waiting = Say.It(Business.IsNight ? "Night. The first guests come at 08:00." : "The doors are closed now. Guests have to wait outside.");
+				Waiting = Say.It(IsOutside != null && !IsOutside() ? "The shop closes. I go out and wait in front of the door." : Business.IsNight ? "Night. The first guests come at 08:00." : "The doors are closed now. Guests have to wait outside.");
 				return;
 			}
 			_ways.Clear();

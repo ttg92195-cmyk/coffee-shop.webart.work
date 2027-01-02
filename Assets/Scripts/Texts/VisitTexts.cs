@@ -1,3 +1,6 @@
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
+
 namespace WebArtWork.CoffeeShop
 {
 	/// <summary>What the phone of a guest says about the order.</summary>

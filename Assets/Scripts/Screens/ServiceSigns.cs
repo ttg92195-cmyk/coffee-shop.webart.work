@@ -1,8 +1,11 @@
 using System.Collections.Generic;
 using ITKamianets.Engine.Devices;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
+using ITKamianets.Engine.VRoom;
 using ITKamianets.Engine.Work;
-using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -15,7 +18,8 @@ namespace WebArtWork.CoffeeShop
 		readonly UiKit _kit;
 		readonly CoffeeShopGame _game;
 		Transform _root;
-		GameObject _shelf, _order, _bag, _cup, _kept;
+		GameObject _shelf, _order, _bag, _cup, _kept, _door;
+		Material _glass;
 		readonly List<GameObject> _codes = new List<GameObject>();
 		readonly List<(Vector3 At, int Index, Vector3 Way)> _tables = new List<(Vector3, int, Vector3)>();
 		MountedScreen _tent;
@@ -36,6 +40,7 @@ namespace WebArtWork.CoffeeShop
 
 		public void Update()
 		{
+			if (_door != null) Switch(_door, _game.Play.DoorIsShut);
 			if (Time.unscaledTime < _next) return;
 			_next = Time.unscaledTime + 0.25f;
 			if (_game.Layout != _layout || (_layout != null && _layout.Plan != _plan) || _language != Say.Language) Build();
@@ -63,6 +68,34 @@ namespace WebArtWork.CoffeeShop
 			if (served is Vector3 cup) _cup.transform.position = cup;
 		}
 
+		/// <summary>A glass door with a sign, for a guest who comes while the shop is closed.</summary>
+		void ShutDoor()
+		{
+			var size = _plan.Door;
+			_door = new GameObject("ClosedDoor");
+			_door.transform.SetParent(_root, false);
+			_door.transform.localPosition = new Vector3(ShopPlaces.DoorX, 0f, -ShopPlaces.HalfDepth - 0.1f);
+			if (_glass == null) _glass = VRoomMaterials.Paint(new Color(0.75f, 0.88f, 0.95f, 0.3f), 0.85f);
+			const float bar = 0.09f, thick = 0.05f;
+			// One wing is narrow, two are a wide door.
+			var wings = size.x > 1.3f ? 2 : 1;
+			var wide = size.x / wings;
+			for (var i = 0; i < wings; i++)
+			{
+				var x = -size.x / 2f + wide * (i + 0.5f);
+				Part(PrimitiveType.Cube, "Pane", _door.transform, new Vector3(x, size.y / 2f, 0f), new Vector3(wide - bar, size.y - bar, 0.012f), Color.white).GetComponent<Renderer>().sharedMaterial = _glass;
+				foreach (var side in new[] { -1f, 1f }) Part(PrimitiveType.Cube, "Stile", _door.transform, new Vector3(x + side * (wide - bar) / 2f, size.y / 2f, 0f), new Vector3(bar, size.y, thick), Palette.Ink);
+				foreach (var y in new[] { bar / 2f, size.y - bar / 2f }) Part(PrimitiveType.Cube, "Rail", _door.transform, new Vector3(x, y, 0f), new Vector3(wide, bar, thick), Palette.Ink);
+				// The handles meet in the middle.
+				Part(PrimitiveType.Cube, "Handle", _door.transform, new Vector3(x + (i == 0 ? 1f : -1f) * (wide / 2f - 0.13f), 1.05f, -0.05f), new Vector3(0.03f, 0.45f, 0.03f), Palette.Oat);
+			}
+			var sign = MountedScreen.Create("ClosedSign", _door.transform, 0.46f, new Vector2(460f, 170f), Paint(Palette.BrandDark));
+			var at = _door.transform.position + new Vector3(wings == 2 ? -wide / 2f : 0f, 1.5f, -0.06f);
+			sign.Put(at, at + Vector3.back);
+			_kit.Text(_kit.Card("Face", sign.Page, 0, 0, 460, 170, Palette.BrandDark, 0.3f), "Closed", 12, 0, 436, 170, 74, Palette.Cream, TextAnchor.MiddleCenter, true, false);
+			_door.SetActive(false);
+		}
+
 		/// <summary>A place on the table, seen by who comes to it: so far to the right and to the front.</summary>
 		Vector3? PlaceOf(int index, float right, float front)
 		{
@@ -81,7 +114,7 @@ namespace WebArtWork.CoffeeShop
 			if (_root != null) Object.Destroy(_root.gameObject);
 			_codes.Clear();
 			_tables.Clear();
-			_shelf = _order = _bag = _cup = _kept = null;
+			_shelf = _order = _bag = _cup = _kept = _door = null;
 			_layout = _game.Layout;
 			_plan = _layout != null ? _layout.Plan : null;
 			_language = Say.Language;
@@ -90,6 +123,7 @@ namespace WebArtWork.CoffeeShop
 			_root.SetParent(_game.transform, false);
 
 			LieFlat();
+			ShutDoor();
 
 			// ---- The shelf ----
 			var (at, stand) = (_plan.Pickup.At, _plan.Pickup.Stand);
@@ -165,7 +199,7 @@ namespace WebArtWork.CoffeeShop
 
 		void Block(string name, Vector3 at, Vector3 size, Color colour) => Part(PrimitiveType.Cube, name, _shelf.transform, at, size, colour);
 
-		void Part(PrimitiveType shape, string name, Transform parent, Vector3 at, Vector3 size, Color colour)
+		GameObject Part(PrimitiveType shape, string name, Transform parent, Vector3 at, Vector3 size, Color colour)
 		{
 			var part = GameObject.CreatePrimitive(shape);
 			part.name = name;
@@ -174,6 +208,7 @@ namespace WebArtWork.CoffeeShop
 			part.transform.localPosition = at;
 			part.transform.localScale = size;
 			part.GetComponent<Renderer>().sharedMaterial = Paint(colour);
+			return part;
 		}
 
 		GameObject Cup(string name, Transform parent)

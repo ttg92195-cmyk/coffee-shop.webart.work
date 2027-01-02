@@ -1,8 +1,9 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System;
+using ITKamianets.Engine.SimUi;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -154,6 +155,7 @@ namespace WebArtWork.CoffeeShop.Tests
 					Assert.IsTrue(IsUkrainian(software, name), name);
 					if (project.Length > 0) Assert.AreEqual(project, software.FindId(project));
 				}
+				Assert.IsTrue(software.ReadyTemplates().TrueForAll(template => template.Project.Length > 0), "A room that cannot be opened is shown");
 				var id = RoomInterior.IdOf("abc", software);
 				Assert.AreEqual("abc", RoomInterior.ProjectOf(id));
 				Assert.AreSame(software, RoomInterior.SoftwareOf(id));

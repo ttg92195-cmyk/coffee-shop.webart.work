@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -33,12 +35,15 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEveryTextOfTheCatalog() =>
 			CollectionAssert.IsEmpty(CatalogTexts().Where(t => !Ukrainian.Texts.ContainsKey(t)));
 
+		/// <summary>The sentences of the engine that the player reads.</summary>
+		static string WorkRun => UnityEditor.PackageManager.PackageInfo.FindForAssetPath("Packages/com.itkamianets.3d-unity-work").resolvedPath + "/Runtime/WorkRun.cs";
+
 		/// <summary>Every sentence written in the code of the screens and the rules, also those that are rarely seen.</summary>
 		[Test]
 		public void Ukrainian_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Screens/StockPanel.cs", "Screens/RecipesPanel.cs", "Screens/ReceiptsPanel.cs", "Screens/TeamPanel.cs", "Screens/BillsPanel.cs", "Screens/MenuPanel.cs", "Screens/PlacePanel.cs", "Screens/EquipmentPanel.cs", "Screens/GoalsPanel.cs", "Screens/RoomPanel.cs", "Screens/WorksCard.cs", "Screens/SoftwareShelf.cs", "Texts/JournalTexts.cs", "Screens/BrandPanel.cs", "Screens/InvestorsPanel.cs", "Business/Subscription.cs", "Business/Renovation.cs", "Business/Brand.cs", "Business/Investors.cs", "Shop/WorksView.cs", "Shop/BrandView.cs", "Screens/RoleDevices.cs", "Screens/Handheld.cs", "Play/Visits.cs", "Play/Orders.cs", "Business/Ordering.cs", "Texts/VisitTexts.cs", "Screens/TillPad.cs", "Screens/ServicePanel.cs", "Screens/ServiceSigns.cs", "Business/Visit.cs", "Shop/RoomLibrary.cs", "Shop/CoffeeShopGame.cs", "Business/Rooms.cs", "Business/Finance.cs", "Business/Company.cs", "Business/Outside.cs", "Business/Guests.cs", "Texts/OutsideTexts.cs", "Business/Equipment.cs", "Business/Locations.cs", "Business/Menu.cs", "Business/OwnItems.cs", "Business/PostPlan.cs", "Business/Calendar.cs", "Screens/PostsPanel.cs", "Screens/DashboardPanel.cs", "Screens/CrmLook.cs", "Business/Staff.cs", "Business/Bills.cs", "Business/Receipts.cs", "Texts/GoodsTexts.cs", "Business/Stock.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
+			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Screens/StockPanel.cs", "Screens/RecipesPanel.cs", "Screens/ReceiptsPanel.cs", "Screens/TeamPanel.cs", "Screens/BillsPanel.cs", "Screens/MenuPanel.cs", "Screens/PlacePanel.cs", "Screens/EquipmentPanel.cs", "Screens/GoalsPanel.cs", "Screens/RoomPanel.cs", "Screens/WorksCard.cs", "Screens/SoftwareShelf.cs", "Texts/JournalTexts.cs", "Screens/BrandPanel.cs", "Screens/InvestorsPanel.cs", "Business/Subscription.cs", "Business/Renovation.cs", "Business/Brand.cs", "Business/Investors.cs", "Shop/WorksView.cs", "Shop/BrandView.cs", "Screens/RoleDevices.cs", "Play/Visits.cs", "Play/Orders.cs", "Business/Ordering.cs", "Texts/VisitTexts.cs", "Screens/TillPad.cs", "Screens/ServicePanel.cs", "Screens/ServiceSigns.cs", "Business/Visit.cs", "Shop/RoomLibrary.cs", "Shop/CoffeeShopGame.cs", "Business/Rooms.cs", "Business/Finance.cs", "Business/Company.cs", "Business/Outside.cs", "Business/Guests.cs", "Texts/OutsideTexts.cs", "Business/Equipment.cs", "Business/Locations.cs", "Business/Menu.cs", "Business/OwnItems.cs", "Business/PostPlan.cs", "Business/Calendar.cs", "Screens/PostsPanel.cs", "Screens/DashboardPanel.cs", "Business/Staff.cs", "Business/Bills.cs", "Business/Receipts.cs", "Texts/GoodsTexts.cs", "Business/Stock.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", WorkRun })
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
@@ -69,9 +74,9 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void ReasonOfClosing_IsTranslatedFromAnOldSave()
 		{
 			Say.Use(Language.Ukrainian);
-			var text = Say.Reason("The shop ran out of money on day 12 and closed. Cut the costs and open again: working alone always pays the rent.", new Business(new BusinessState()));
+			var text = ShopTexts.Reason("The shop ran out of money on day 12 and closed. Cut the costs and open again: working alone always pays the rent.", new Business(new BusinessState()));
 			StringAssert.StartsWith("12/03/2027 ", text);
-			Assert.IsNull(Say.Reason(null, new Business(new BusinessState())));
+			Assert.IsNull(ShopTexts.Reason(null, new Business(new BusinessState())));
 		}
 	}
 }

@@ -1,5 +1,7 @@
-using System;
 using System.Collections.Generic;
+using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.Work;
 
 namespace WebArtWork.CoffeeShop
@@ -39,7 +41,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Purchasing: return "Count the real stock and order what is missing. The manager or the owner can do it too.";
 				case RoleIds.Accountant: return "Collect the papers, sort them and work out the profit.";
 				case RoleIds.Marketing: return "Take a photo of the shop and post it for the right people.";
-				case RoleIds.Owner: return "Walk through your shop, with the reports on your tablet.";
+				case RoleIds.Owner: return "Walk through your shop, see everything and take over any work.";
 				case RoleIds.Client: return "Be a guest: order your way, drink and judge your own shop.";
 				case RoleIds.Chef: return "Cook omelettes, pancakes and waffles for the guests at the tables.";
 				case RoleIds.Waiter: return "Take orders at the tables, suggest something and bring it.";

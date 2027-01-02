@@ -53,6 +53,7 @@ namespace WebArtWork.CoffeeShop
 		static readonly Vector3 DoorOutside = new Vector3(Entrance.x, 0f, Entrance.y - 1.3f);
 		readonly Vector2 _inside = Entrance + new Vector2(0f, 0.75f);
 		readonly WalkMap _map;
+		readonly List<Vector2> _outline;
 		readonly RoomGrid _rooms;
 		readonly Dictionary<string, List<VRoomThing>> _things = new Dictionary<string, List<VRoomThing>>();
 		readonly List<Vector2> _taken = new List<Vector2>();
@@ -69,6 +70,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			var project = room.Project;
 			Area = VRoomGeometry.Bounds(project);
+			_outline = VRoomGeometry.Outline(project);
+			if (VRoomGeometry.Entrance(project, out var front, out var door)) Door = new Vector2(door.Width, Mathf.Min(door.Height, front.Height));
 			_rooms = new RoomGrid(project);
 			_map = MapOf(room);
 			_map.Reach(_inside);
@@ -324,6 +327,7 @@ namespace WebArtWork.CoffeeShop
 		public override Vector3 Queue(int n) => Up(_queue[Mathf.Min(n, _queue.Count - 1)].At);
 		public override float QueueYaw(int n) => _queue[Mathf.Min(n, _queue.Count - 1)].Yaw;
 		public override bool Outside(Vector3 place) => place.z < Entrance.y + 0.4f;
+		public override bool InShop(Vector3 place) => VRoomGeometry.Inside(_outline, new Vector2(place.x, place.z));
 
 		public override List<Vector3> Way(Vector3 from, Vector3 to)
 		{

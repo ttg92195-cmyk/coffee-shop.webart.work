@@ -1,5 +1,8 @@
+using ITKamianets.Engine.People;
 using System.Collections.Generic;
 using ITKamianets.Engine.Devices;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop

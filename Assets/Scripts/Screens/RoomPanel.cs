@@ -1,7 +1,9 @@
-using System;
 using System.Collections.Generic;
-using UnityEngine;
+using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -64,16 +66,14 @@ namespace WebArtWork.CoffeeShop
 			});
 			line += 32;
 
-			// One that is still being drawn only tells what comes.
-			var templates = software.Templates;
+			var templates = software.ReadyTemplates();
 			var part = (width - 8f * (templates.Count - 1)) / Math.Max(1, templates.Count);
 			for (var i = 0; i < templates.Count; i++)
 			{
 				var template = templates[i];
-				var ready = template.Project.Length > 0;
 				var button = _kit.Button(panel, "", x + i * (part + 8f), line, part, 54, UiKit.Look.Accent, () => _game.Rooms.Load(template.Project, false, true), 19);
 				button.name = "Room " + template.Name;
-				UiKit.SetState(button, ready, ready ? UiKit.Look.Accent : UiKit.Look.Quiet, ready ? template.Name : Say.It("{0}: soon", Say.It(template.Name)));
+				UiKit.SetState(button, true, UiKit.Look.Accent, template.Name);
 			}
 			if (templates.Count > 0) line += 62;
 

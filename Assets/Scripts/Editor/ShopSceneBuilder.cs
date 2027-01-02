@@ -1,14 +1,20 @@
+using ITKamianets.Engine.People;
+using ITKamianets.Engine.People.EditorTools;
 using System.Collections.Generic;
 using ITKamianets.Engine.Graybox.EditorTools;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.Street.EditorTools;
+using ITKamianets.Engine.Street;
 using ITKamianets.Engine.Synth;
 using ITKamianets.Engine.TopDown;
 using ITKamianets.Engine.Update;
-using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
-using UnityEngine;
-using UnityEngine.Rendering;
+using UnityEditor;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.Rendering;
+using UnityEngine;
+using static ITKamianets.Engine.Street.EditorTools.StreetBuilder;
 
 namespace WebArtWork.CoffeeShop.EditorTools
 {
@@ -19,7 +25,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 	public static partial class ShopSceneBuilder
 	{
 		public const string ScenePath = "Assets/Scenes/Main.unity";
-		public const string Version = "0.1.0";
+		public const string Version = "0.2.0";
 		const string Id = "work.webart.coffeeshop";
 		const float W = ShopPlaces.HalfWidth;
 		const float D = ShopPlaces.HalfDepth;
@@ -33,21 +39,21 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
 			var world = new GameObject("World").transform;
-			BuildStreet(world);
+			Terrace(Outside.Street(world));
 			var places = Places(world);
 			var layouts = new List<ShopLayout>();
 			foreach (var look in InteriorLook.All) layouts.Add(BuildShop(world, look));
-			var person = BuildPerson();
+			var person = PersonBuilder.Build(Palette.Brand);
 			var lens = BuildCamera();
-			var sun = BuildSun();
-			BuildVolume();
+			var sun = Sun();
+			Look("ShopLook");
 
 			var root = new GameObject("Game");
 			var game = root.AddComponent<CoffeeShopGame>();
 			game.Layouts = layouts.ToArray();
 			game.Places = places;
-			game.Weather = BuildWeather(world);
-			BuildGrass(world, places);
+			game.Weather = Outside.Weather(world);
+			Outside.Grass(world, places);
 			game.Terrace = BuildTerrace(world);
 			var basis = ShapeKit.Paint(Palette.Cream);
 
@@ -106,37 +112,12 @@ namespace WebArtWork.CoffeeShop.EditorTools
 
 		// ---- Outside ----
 
-		static void BuildStreet(Transform world)
+		/// <summary>A small terrace, so the street belongs to the shop.</summary>
+		static void Terrace(Transform street)
 		{
-			var street = ShapeKit.Group(world, "Street", default, 0f, "environment/street");
-			ShapeKit.Soft(street, "Grass", new Vector3(0f, -0.36f, 4f), new Vector3(60f, 0.4f, 40f), Palette.Grass, 0.02f);
-			ShapeKit.Soft(street, "Pavement", new Vector3(0f, -0.2f, (LawnFront - 8.3f) * 0.5f), new Vector3(60f, 0.36f, LawnFront + 8.3f), Palette.Pavement, 0.03f);
-			ShapeKit.Soft(street, "PavementShop", new Vector3(0f, -0.2f, (LawnFront + PavementBack) * 0.5f), new Vector3(LawnFrom * 2f, 0.36f, PavementBack - LawnFront), Palette.Pavement, 0.03f);
-			BuildLawns(street);
-			ShapeKit.Soft(street, "Road", new Vector3(0f, -0.3f, -13f), new Vector3(60f, 0.3f, 9f), Palette.Road, 0.02f);
-			for (var x = -28; x <= 28; x += 4) ShapeKit.Soft(street, "Line", new Vector3(x, -0.145f, -13f), new Vector3(1.8f, 0.02f, 0.16f), Palette.Oat, 0.005f);
-			Tree(street, new Vector3(-13f, 0f, 1.5f), "chestnut", 1.1f);
-			Tree(street, new Vector3(-9.5f, 0f, 1.5f), "maple", 1f);
-			Tree(street, new Vector3(10.5f, 0f, 2.5f), "maple", 1.1f);
-			Tree(street, new Vector3(14f, 0f, 2.5f), "chestnut", 1.2f);
-			Tree(street, new Vector3(-10.5f, 0f, 7.5f), "chestnut", 1.3f);
-			Tree(street, new Vector3(3f, 0f, 9f), "maple", 1.3f);
-			Tree(street, new Vector3(-3.5f, 0f, 8.5f), "chestnut", 1.15f);
-			foreach (var x in new[] { -9.3f, 9.3f }) StreetLamp(street, new Vector3(x, 0f, -8f));
-
-			// A small terrace, so the street belongs to the shop.
 			Board(street, new Vector3(-2.6f, 0f, -5.9f));
 			Planter(street, new Vector3(1.2f, 0f, -5.6f), 2.6f);
 			Planter(street, new Vector3(5f, 0f, -5.6f), 2.6f);
-		}
-
-		static void Tree(Transform parent, Vector3 position, string id, float size) =>
-			StreetModels.Place(ShapeKit.Group(parent, "Tree", position, 0f, "nature/" + id), id, size: size, yaw: position.x * 40f, smoothness: 0.05f);
-
-		static void StreetLamp(Transform parent, Vector3 position)
-		{
-			var lamp = ShapeKit.Group(parent, "StreetLamp", position, 0f, "props/street-lamp");
-			StreetModels.Place(lamp, "street-lamp", smoothness: 0.3f, light: 0.7f);
 		}
 
 		static void Board(Transform parent, Vector3 position)
@@ -145,14 +126,6 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			StreetModels.Place(board, "pavement-sign");
 			// The slate leans back.
 			Sign(board, "COFFEE\nOPEN\nDAILY", new Vector3(0f, 0.58f, -0.21f), 0.014f, Palette.Cream).transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
-		}
-
-		static void Planter(Transform parent, Vector3 position, float length)
-		{
-			var planter = ShapeKit.Group(parent, "Planter", position, 0f, "props/planter");
-			StreetModels.Place(planter, "planter", size: length / 2.6f);
-			for (var i = 0; i < 4; i++)
-				StreetModels.Place(planter, "bush", size: 0.72f, yaw: i * 100f, smoothness: 0.05f).transform.localPosition = new Vector3((i - 1.5f) * length * 0.235f, 0.45f, 0f);
 		}
 
 		static SignText Sign(Transform parent, string text, Vector3 position, float size, Color colour)
@@ -170,7 +143,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var layout = shop.gameObject.AddComponent<ShopLayout>();
 			layout.InteriorId = look.Id;
 
-			var floor = GrayboxBuilder.Prim(PrimitiveType.Quad, "Floor", shop, new Vector3(0f, 0.005f, 0f), new Vector3(W * 2f, D * 2f, 1f), ShapeKit.Floor(look, W * 2f, D * 2f));
+			var floor = GrayboxBuilder.Prim(PrimitiveType.Quad, "Floor", shop, new Vector3(0f, 0.005f, 0f), new Vector3(W * 2f, D * 2f, 1f), ShapeKit.Floor(look.Id == "" ? "bare" : look.Id, look.FloorKind, look.Floor, look.FloorSecond, W * 2f, D * 2f));
 			floor.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
 			BuildWalls(shop, look);
 
@@ -199,7 +172,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var side = ShapeKit.Soft(walls, "Side", new Vector3(W + thick / 2f, WallHeight / 2f, 0f), new Vector3(thick, WallHeight, D * 2f), look.Wall, 0.03f);
 			if (look.WallKind == WallKind.Brick)
 			{
-				var bricks = GrayboxBuilder.Prim(PrimitiveType.Quad, "Bricks", walls, new Vector3(0f, WallHeight / 2f, D - 0.005f), new Vector3(W * 2f, WallHeight, 1f), ShapeKit.Bricks(look, W * 2f, WallHeight));
+				var bricks = GrayboxBuilder.Prim(PrimitiveType.Quad, "Bricks", walls, new Vector3(0f, WallHeight / 2f, D - 0.005f), new Vector3(W * 2f, WallHeight, 1f), ShapeKit.Bricks(look.Wall, look.WallSecond, W * 2f, WallHeight));
 				bricks.transform.localRotation = Quaternion.identity;
 				side.GetComponent<Renderer>().sharedMaterial = ShapeKit.Paint(look.WallSecond);
 				back.GetComponent<Renderer>().sharedMaterial = ShapeKit.Paint(look.WallSecond);
@@ -536,72 +509,6 @@ namespace WebArtWork.CoffeeShop.EditorTools
 
 		// ---- People, camera, light ----
 
-		static PersonView BuildPerson()
-		{
-			var root = new GameObject("Person");
-			var view = root.AddComponent<PersonView>();
-			view.Body = ShapeKit.Group(root.transform, "Body");
-			var top = Palette.Tops[0];
-			var skin = Palette.Skin[0];
-			var hair = Palette.Hair[0];
-			var trousers = Palette.Trousers[0];
-
-			var torso = ShapeKit.Soft(view.Body, "Torso", new Vector3(0f, 0.86f, 0f), new Vector3(0.46f, 0.56f, 0.3f), top, 0.13f);
-			view.Head = ShapeKit.Group(view.Body, "Head", new Vector3(0f, 1.36f, 0f));
-			var face = ShapeKit.Ball(view.Head, "Face", Vector3.zero, new Vector3(0.4f, 0.42f, 0.4f), skin);
-			var crown = ShapeKit.Ball(view.Head, "Hair", new Vector3(0f, 0.06f, -0.035f), new Vector3(0.44f, 0.42f, 0.42f), hair);
-			var bun = ShapeKit.Ball(view.Head, "Bun", new Vector3(0f, 0.12f, -0.22f), Vector3.one * 0.17f, hair);
-			foreach (var x in new[] { -0.075f, 0.075f }) ShapeKit.Ball(view.Head, "Eye", new Vector3(x, -0.01f, 0.187f), new Vector3(0.045f, 0.06f, 0.03f), Palette.Ink);
-			var nose = ShapeKit.Ball(view.Head, "Nose", new Vector3(0f, -0.05f, 0.205f), Vector3.one * 0.06f, skin);
-
-			view.Cap = ShapeKit.Group(view.Head, "Cap").gameObject;
-			var capTop = ShapeKit.Ball(view.Cap.transform, "Top", new Vector3(0f, 0.13f, -0.01f), new Vector3(0.46f, 0.3f, 0.46f), Palette.Brand);
-			var peak = ShapeKit.Soft(view.Cap.transform, "Peak", new Vector3(0f, 0.13f, 0.24f), new Vector3(0.3f, 0.035f, 0.18f), Palette.Brand, 0.015f);
-
-			view.Apron = ShapeKit.Group(view.Body, "Apron").gameObject;
-			var bib = ShapeKit.Soft(view.Apron.transform, "Bib", new Vector3(0f, 0.86f, 0.14f), new Vector3(0.32f, 0.46f, 0.05f), Palette.Brand, 0.02f);
-			var skirt = ShapeKit.Soft(view.Apron.transform, "Skirt", new Vector3(0f, 0.56f, 0.13f), new Vector3(0.42f, 0.3f, 0.06f), Palette.Brand, 0.025f);
-
-			view.LeftLeg = Limb(view.Body, "LeftLeg", new Vector3(-0.115f, 0.62f, 0f), 0.52f, 0.17f, trousers, out var leftLeg);
-			view.RightLeg = Limb(view.Body, "RightLeg", new Vector3(0.115f, 0.62f, 0f), 0.52f, 0.17f, trousers, out var rightLeg);
-			foreach (var leg in new[] { view.LeftLeg, view.RightLeg }) ShapeKit.Soft(leg, "Shoe", new Vector3(0f, -0.57f, 0.04f), new Vector3(0.16f, 0.1f, 0.27f), Palette.Ink, 0.045f);
-			view.LeftArm = Limb(view.Body, "LeftArm", new Vector3(-0.29f, 1.06f, 0f), 0.38f, 0.125f, top, out var leftArm);
-			view.RightArm = Limb(view.Body, "RightArm", new Vector3(0.29f, 1.06f, 0f), 0.38f, 0.125f, top, out var rightArm);
-			var leftHand = ShapeKit.Ball(view.LeftArm, "Hand", new Vector3(0f, -0.42f, 0f), Vector3.one * 0.13f, skin);
-			var rightHand = ShapeKit.Ball(view.RightArm, "Hand", new Vector3(0f, -0.42f, 0f), Vector3.one * 0.13f, skin);
-
-			view.Cup = ShapeKit.Group(view.RightArm, "Cup", new Vector3(0f, -0.48f, 0.05f)).gameObject;
-			// The arm is held forward, so the cup is turned back to stand upright.
-			view.Cup.transform.localRotation = Quaternion.Euler(62f, 0f, 0f);
-			ShapeKit.Round(view.Cup.transform, "Paper", new Vector3(0f, 0.04f, 0f), 0.12f, 0.19f, Palette.Cream);
-			ShapeKit.Round(view.Cup.transform, "Band", new Vector3(0f, 0.03f, 0f), 0.127f, 0.07f, Palette.Brand);
-			ShapeKit.Round(view.Cup.transform, "Lid", new Vector3(0f, 0.145f, 0f), 0.13f, 0.025f, Palette.Ink);
-
-			view.SkinParts = Renderers(face, nose, leftHand, rightHand);
-			view.HairParts = Renderers(crown, bun);
-			view.TopParts = Renderers(torso, leftArm, rightArm);
-			view.TrouserParts = Renderers(leftLeg, rightLeg);
-			view.ApronParts = Renderers(bib, skirt, capTop, peak);
-
-			var prefab = PrefabUtility.SaveAsPrefabAsset(root, ShapeKit.Folder + "/Person.prefab");
-			Object.DestroyImmediate(root);
-			return prefab.GetComponent<PersonView>();
-		}
-
-		static Transform Limb(Transform parent, string name, Vector3 joint, float length, float width, Color colour, out GameObject shape)
-		{
-			var limb = ShapeKit.Group(parent, name, joint);
-			shape = ShapeKit.Soft(limb, "Shape", new Vector3(0f, -length / 2f, 0f), new Vector3(width, length + width * 0.5f, width), colour, width * 0.45f);
-			return limb;
-		}
-
-		static Renderer[] Renderers(params GameObject[] shapes)
-		{
-			var list = new Renderer[shapes.Length];
-			for (var i = 0; i < shapes.Length; i++) list[i] = shapes[i].GetComponent<Renderer>();
-			return list;
-		}
-
 		static Camera BuildCamera()
 		{
 			var holder = new GameObject("Camera", typeof(Camera), typeof(AudioListener)) { tag = "MainCamera" };
@@ -629,67 +536,6 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			overhead.PanSpeed = 16f;
 			overhead.ZoomStep = 2.5f;
 			return lens;
-		}
-
-		static Light BuildSun()
-		{
-			var sun = new GameObject("Sun").AddComponent<Light>();
-			sun.type = LightType.Directional;
-			sun.color = Palette.Sun;
-			sun.intensity = 1.35f;
-			sun.shadows = LightShadows.Soft;
-			sun.shadowStrength = 0.72f;
-			sun.transform.rotation = Quaternion.Euler(50f, -20f, 0f);
-			RenderSettings.sun = sun;
-			RenderSettings.skybox = null;
-			RenderSettings.ambientMode = AmbientMode.Trilight;
-			RenderSettings.ambientSkyColor = Palette.ShadeDay;
-			RenderSettings.ambientEquatorColor = Palette.Oat;
-			RenderSettings.ambientGroundColor = Palette.Bounce;
-			RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
-			RenderSettings.reflectionIntensity = 0f;
-			RenderSettings.fog = false;
-
-			foreach (var guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets/Settings" }))
-			{
-				var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
-				// The camera stands about 30 m away: the default distance would cut the shadows off.
-				pipeline.shadowDistance = 60f;
-				pipeline.shadowCascadeCount = 1;
-				pipeline.supportsHDR = true;
-				EditorUtility.SetDirty(pipeline);
-			}
-			return sun;
-		}
-
-		static void BuildVolume()
-		{
-			const string path = ShapeKit.Folder + "/ShopLook.asset";
-			AssetDatabase.DeleteAsset(path);
-			var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-			AssetDatabase.CreateAsset(profile, path);
-			Add<Tonemapping>(profile).mode.Override(TonemappingMode.Neutral);
-			var bloom = Add<Bloom>(profile);
-			bloom.intensity.Override(0.3f);
-			bloom.threshold.Override(1.1f);
-			Add<Vignette>(profile).intensity.Override(0.2f);
-			var colours = Add<ColorAdjustments>(profile);
-			colours.saturation.Override(10f);
-			colours.contrast.Override(8f);
-			colours.postExposure.Override(0.12f);
-			EditorUtility.SetDirty(profile);
-
-			var volume = new GameObject("Look").AddComponent<Volume>();
-			volume.isGlobal = true;
-			volume.sharedProfile = profile;
-		}
-
-		static T Add<T>(VolumeProfile profile) where T : VolumeComponent
-		{
-			var component = profile.Add<T>();
-			component.name = typeof(T).Name;
-			AssetDatabase.AddObjectToAsset(component, profile);
-			return component;
 		}
 	}
 }

@@ -13,8 +13,16 @@ namespace WebArtWork.CoffeeShop
 	{
 		/// <summary>What stands in the empty field.</summary>
 		public abstract string Hint { get; }
-		/// <summary>Ready rooms for everybody. One without a project is shown as coming soon.</summary>
+		/// <summary>Ready rooms for everybody. One without a project is not ready, and the player never sees it.</summary>
 		public virtual IReadOnlyList<(string Name, string Project)> Templates => Array.Empty<(string, string)>();
+		/// <summary>The rooms the player can open now.</summary>
+		public List<(string Name, string Project)> ReadyTemplates()
+		{
+			var ready = new List<(string, string)>();
+			foreach (var template in Templates)
+				if (template.Project.Length > 0) ready.Add(template);
+			return ready;
+		}
 		/// <summary>The id of a project in what the player pasted, a link or the id itself; null when there is none.</summary>
 		public abstract string FindId(string text);
 		/// <param name="folder">Where copies are kept, so that a room opens again without a network.</param>

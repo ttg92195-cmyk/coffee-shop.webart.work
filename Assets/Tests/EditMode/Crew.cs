@@ -1,3 +1,4 @@
+using ITKamianets.Engine.Business;
 using NUnit.Framework;
 
 namespace WebArtWork.CoffeeShop.Tests

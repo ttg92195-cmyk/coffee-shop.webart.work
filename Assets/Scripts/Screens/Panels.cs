@@ -1,9 +1,12 @@
-using System;
+using ITKamianets.Engine.Business;
 using System.Collections.Generic;
+using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.UI;
 using ITKamianets.Engine.Update;
-using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -99,6 +102,7 @@ namespace WebArtWork.CoffeeShop
 					var owner = Holder == RoleIds.Owner;
 					return _dashboard.Fill(panel, Left, 112, Inner, owner, rebuild, () => Go?.Invoke(GameScreens.Place.Stock));
 				case GameScreens.Place.Shop: return Shop(panel, rebuild);
+				case GameScreens.Place.Shifts: return Shifts(panel);
 				case GameScreens.Place.Stock:
 					Title(panel, "Stock", _stock.About());
 					var margin = panel.sizeDelta.x < Width ? 20f : Left;
@@ -131,9 +135,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (_kit.IsCrm)
 			{
-				// The cross to close stands on the right of a tablet.
+				// Only a panel without a device has a cross to close on the right.
 				var phone = panel.sizeDelta.x < Width;
-				CrmLook.Header(_kit, panel, panel.sizeDelta.x, phone ? 20f : Left, title, Say.It(text), Holder == null ? null : Catalog.PersonName(Holder), phone ? 20f : 84f);
+				CrmLook.Header(_kit, panel, panel.sizeDelta.x, phone ? 20f : Left, title, Say.It(text), Holder == null ? null : Catalog.PersonName(Holder), phone ? 20f : Holder != null ? Left : 84f);
 				return;
 			}
 			_kit.Text(panel, title, Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);
@@ -190,7 +194,42 @@ namespace WebArtWork.CoffeeShop
 
 		/// <summary>Something on the tablet of the manager or the owner waits for an answer.</summary>
 		public static bool NeedsLook(Business business, string roleId) =>
-			business.State.Journal.UnseenFailures > 0 || (roleId == RoleIds.Manager ? business.SomethingRunsOut : business.HasLateBill);
+			business.State.Journal.UnseenFailures > 0 || business.SomethingRunsOut || roleId == RoleIds.Owner && business.HasLateBill;
+
+		// ---- Shifts ----
+
+		/// <summary>Who is at work, on the tablet of the owner, and the owner can stand in for everybody.</summary>
+		Action Shifts(RectTransform panel)
+		{
+			Title(panel, "Shifts", "Who works now. The owner can take over any work.");
+			var live = new List<Action>();
+			var step = Mathf.Min(61f, (Height - 112f - 12f) / Catalog.Roles.Count);
+			for (var i = 0; i < Catalog.Roles.Count; i++)
+			{
+				var role = Catalog.Roles[i];
+				var card = _kit.Card("Shift", panel, Left, 112f + i * step, Inner, step - 4f, Palette.Oat);
+				var room = Inner - 20f - 220f;
+				_kit.Text(card, role.Name, 20, 2, room, 28, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				var now = _kit.Text(card, "", 20, 29, room, 25, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				bool Mine() => _game.Play.Playing && _game.Play.AsOwner && _game.Play.RoleId == role.Id;
+				var button = _kit.Button(card, "Take over", Inner - 204, 6, 194, 45, UiKit.Look.Primary, () =>
+				{
+					if (Mine()) _game.FinishWork();
+					else _game.TakeOver(role.Id);
+				}, 22);
+				button.name = "TakeOver-" + role.Id;
+				live.Add(() =>
+				{
+					var (mine, problem, here) = (Mine(), Business.WhyNotWork(role.Id), Business.Here(role.Id));
+					UiBuilder.SetText(now, mine ? Say.It("You do this work now") : problem != null ? Say.It(problem) : here > 0 ? Say.It("At work now: {0}", here) : Say.It("Nobody is at work"));
+					UiKit.SetState(button, mine || problem == null, mine ? UiKit.Look.Danger : UiKit.Look.Primary, mine ? "Finish" : "Take over");
+				});
+			}
+			return () =>
+			{
+				foreach (var action in live) action();
+			};
+		}
 
 		// ---- Alerts ----
 

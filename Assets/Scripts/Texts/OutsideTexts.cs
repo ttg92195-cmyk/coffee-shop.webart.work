@@ -1,3 +1,6 @@
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.Street;
+
 namespace WebArtWork.CoffeeShop
 {
 	/// <summary>The words for dates, weather and what comes next.</summary>
@@ -9,6 +12,8 @@ namespace WebArtWork.CoffeeShop
 		public static string Weekday(Business business, long day) => Say.It(Weekdays[business.WeekdayOf(day)]);
 
 		public static string Sky(DayOutside day) => Say.It(Skies[(int)day.Weather]) + ", " + day.Degrees + "°";
+
+		public static Fall FallOf(Weather weather) => weather == Weather.Rain ? Fall.Rain : weather == Weather.Snow ? Fall.Snow : Fall.Nothing;
 
 		/// <summary>The day of the week and the weather of today.</summary>
 		public static string Today(Business business) => Weekday(business, business.Day) + ": " + Sky(business.Outside);

@@ -1,13 +1,16 @@
-using System.Linq;
-using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
+using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
+using ITKamianets.Engine.Street;
 using ITKamianets.Engine.Work;
 using NUnit.Framework;
-using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop.Tests
 {
@@ -190,6 +193,25 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return null;
 			yield return null;
 			AssertUkrainian("Away report");
+		}
+
+		/// <summary>Putting a device away belongs to the game, so its button is not on the screen of the device.</summary>
+		static void AssertNothingClosesTheScreen()
+		{
+			var device = Find("Put away").transform.parent;
+			var screen = device.Find("Screen");
+			foreach (var button in device.GetComponentsInChildren<Button>())
+			{
+				Assert.AreNotEqual("X", button.name);
+				if (button.name == "Put away") Assert.IsFalse(button.transform.IsChildOf(screen));
+			}
+			var corners = new Vector3[4];
+			((RectTransform)Find("Put away").transform).GetWorldCorners(corners);
+			foreach (var corner in corners)
+			{
+				Assert.IsFalse(RectTransformUtility.RectangleContainsScreenPoint((RectTransform)device, corner), "Next to the device");
+				Assert.IsTrue(new Rect(0, 0, Screen.width, Screen.height).Contains(corner), "On the picture: " + corner);
+			}
 		}
 
 		static string[] RoleNames() => Array.ConvertAll(System.Linq.Enumerable.ToArray(Catalog.Roles), r => r.Id);
@@ -1083,7 +1105,14 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Tablet " + RoleIds.Owner);
 			Assert.AreEqual(GameScreens.Place.Dashboard, screens.Current);
 			AssertUkrainian("Dashboard of the owner");
-			Assert.IsNull(Find("App Shop"));
+			foreach (var role in Catalog.Roles)
+				foreach (var app in GameScreens.AppsOf(role.Id)) Assert.IsNotNull(Find("App " + app), "The owner has everything: " + app);
+			foreach (var app in GameScreens.AppsOf(RoleIds.Owner))
+			{
+				yield return Press("App " + app);
+				if (app != GameScreens.Place.Page) AssertUkrainian(app + " of the owner");
+			}
+			AssertNothingClosesTheScreen();
 			yield return Press("Put away");
 
 			// In a shift everybody has the page, and only the owner the reports.
@@ -1120,6 +1149,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.AreEqual(tablet, GameObject.Find("Tablet") != null, role.Id);
 				Assert.AreEqual(!tablet, GameObject.Find("Phone") != null, role.Id);
 				yield return Press("App Page");
+				AssertNothingClosesTheScreen();
 				Assert.AreEqual(role.Id == RoleIds.Owner, Find("App Reports") != null, role.Id);
 				Assert.AreEqual(role.Id == RoleIds.Owner || role.Id == RoleIds.Manager || role.Id == RoleIds.Marketing, Find("App Brand") != null, role.Id);
 				yield return Press("Put away");
@@ -1130,7 +1160,152 @@ namespace WebArtWork.CoffeeShop.Tests
 			LogAssert.NoUnexpectedReceived();
 		}
 
+		[UnityTest]
+		public IEnumerator Door_OwnerTakesOverAnyWork()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.Advance(60);
+			foreach (var role in Catalog.Roles) _game.Business.MarkShown(role.Id);
+			_game.StartShift(RoleIds.Owner);
+			yield return null;
+			var play = _game.Play;
+			foreach (var role in Catalog.Roles)
+			{
+				var before = play.Motor.transform.position;
+				yield return Press("TakeDevice");
+				yield return Press("App Shifts");
+				yield return Press("TakeOver-" + role.Id);
+				Assert.AreEqual(role.Id, play.RoleId);
+				Assert.AreEqual(role.Id, _game.Business.ShiftRole);
+				Assert.IsFalse(play.OnDevice, role.Id);
+				Assert.Less(Vector3.Distance(before, play.Motor.transform.position), 0.5f, role.Id + ": the owner goes on from where they stand");
+				Assert.AreEqual(RoleDevices.Of(role.Id) == RoleDevices.Kind.Screen, UnityEngine.Object.FindAnyObjectByType<GameScreens>().DeviceScreen != null, role.Id);
+				yield return Press("TakeDevice");
+				Assert.IsNotNull(GameObject.Find("Tablet"), role.Id);
+				Assert.IsNotNull(Find("App Reports"), role.Id);
+				yield return Press("Put away");
+				yield return Press("Finish this work");
+				Assert.AreEqual(RoleIds.Owner, play.RoleId, role.Id);
+				Assert.IsNull(_game.Business.ShiftRole, role.Id);
+			}
+			yield return Press("Back to the business");
+			Assert.IsFalse(play.Playing);
+			LogAssert.NoUnexpectedReceived();
+		}
+
 		/// <summary>The player comes in, orders, waits for the team, drinks and reads the own review.</summary>
+		[UnityTest]
+		public IEnumerator Door_OpensFromTheMainScreen_AndInTheShop()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.Advance(Business.DayTicks);
+			_game.CloseShop();
+			yield return new WaitForSeconds(0.6f);
+			Assert.Greater(_game.Business.State.Total.Served, 0, "Only the barista is left of the first steps");
+			Assert.IsNotNull(Find("OpenDoors"), "The first steps do not open the shop any more");
+			_game.Hire(_game.Business.Candidates(RoleIds.Barista)[0]);
+			yield return new WaitForSeconds(0.6f);
+			yield return Press("OpenDoors");
+			Assert.IsTrue(_game.Business.State.Open);
+			yield return new WaitForSeconds(0.6f);
+			Assert.IsNull(Find("OpenDoors"), "An open shop needs no button for it");
+
+			Assert.IsFalse(RenderSettings.fog, "From above there is no haze");
+			_game.CloseShop();
+			_game.StartShift(RoleIds.Owner);
+			yield return null;
+			yield return null;
+			Assert.IsTrue(_game.Play.Playing);
+			Assert.IsTrue(RenderSettings.fog, "The end of the street is in haze");
+			yield return Press("OpenDoors");
+			Assert.IsTrue(_game.Business.State.Open);
+			yield return null;
+			Assert.IsNull(Find("OpenDoors"));
+			_game.EndShift();
+			yield return null;
+			Assert.IsFalse(RenderSettings.fog);
+		}
+
+		[UnityTest]
+		public IEnumerator Door_LeadsToTheStreet_AndAwayFromWork()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			while (!business.DoorsAreOpen) business.Advance(1);
+			var play = _game.Play;
+			_game.StartShift(RoleIds.Client);
+			yield return null;
+			Assert.IsTrue(play.Outside, "A guest comes from the street");
+			yield return DoorIs(true);
+			Assert.IsNotNull(play.Job.Step);
+			while (business.DoorsAreOpen) business.Advance(1);
+			yield return null;
+			yield return null;
+			Assert.IsTrue(play.DoorIsShut);
+			Assert.IsNull(play.Job.Step, "Nothing to choose at a shut door");
+			yield return DoorIs(false);
+			StringAssert.Contains("Night", play.Job.Waiting);
+			// Somebody who is inside can always go out.
+			play.Motor.Teleport(ShopPlaces.DoorInside, 180f);
+			yield return null;
+			yield return null;
+			yield return DoorIs(true);
+			StringAssert.Contains("go out", play.Job.Waiting);
+			play.Motor.Teleport(new Vector3(ShopPlaces.DoorX, 0f, -4.4f), 180f);
+			yield return WalkAlong(Vector3.back, 0.9f);
+			Assert.Less(play.Motor.transform.position.z, -ShopPlaces.HalfDepth - 0.5f, "The door let the guest out");
+			Assert.IsTrue(play.DoorIsShut);
+			yield return WalkAlong(Vector3.forward, 0.9f);
+			Assert.IsTrue(play.Outside, "And it stays shut behind them");
+			_game.EndShift();
+			yield return null;
+
+			foreach (var role in new[] { RoleIds.Manager, RoleIds.Owner, RoleIds.Client })
+			{
+				while (!business.DoorsAreOpen) business.Advance(1);
+				business.MarkShown(role);
+				_game.StartShift(role);
+				yield return null;
+				play.Motor.Teleport(ShopPlaces.DoorOutside, 180f);
+				yield return null;
+				yield return null;
+				Assert.IsTrue(play.Playing, "Still at the door: " + role);
+				Assert.AreEqual(ShopPlaces.DoorOutside.y, play.Motor.transform.position.y, 0.1f, "The street carries " + role);
+				play.Motor.Teleport(ShopPlaces.DoorOutside + Vector3.back * RolePlay.LeavesAt, 180f);
+				yield return null;
+				yield return null;
+				Assert.IsFalse(play.Playing, "Went away: " + role);
+				Assert.IsNull(business.ShiftRole, role);
+				Assert.IsNull(business.Visit, role);
+			}
+		}
+
+		/// <summary>Real steps, with everything that stands in the way.</summary>
+		IEnumerator WalkAlong(Vector3 way, float seconds)
+		{
+			var motor = _game.Play.Motor;
+			// The controls would stop the player in every frame without a key.
+			motor.SimulateInUpdate = false;
+			for (var i = 0; i < seconds * 50f; i++)
+			{
+				motor.Simulate(new ITKamianets.Engine.Character.CharacterCommand { Move = way, Yaw = motor.Yaw }, 0.02f);
+				yield return null;
+			}
+			motor.SimulateInUpdate = true;
+		}
+
+		/// <summary>Whether somebody fits through the entrance.</summary>
+		IEnumerator DoorIs(bool open)
+		{
+			Physics.SyncTransforms();
+			var from = new Vector3(ShopPlaces.DoorX, 0.4f, -6.2f);
+			Assert.AreEqual(!open, Physics.CapsuleCast(from, from + Vector3.up * 1.1f, 0.3f, Vector3.forward, 1.3f, ~0, QueryTriggerInteraction.Ignore), open ? "Nothing stands in the door" : "The door is shut");
+			yield return null;
+		}
+
 		[UnityTest]
 		public IEnumerator Client_VisitsTheOwnShop([Values(Language.English, Language.Ukrainian)] Language language, [Values] VisitWay way)
 		{
@@ -1328,9 +1503,17 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.IsTrue(Free(start));
 				free.Add(start);
 				open.Enqueue(start);
+				var street = false;
 				while (open.Count > 0)
 				{
 					var cell = open.Dequeue();
+					// The street begins behind the door, and there is no other way to it.
+					if (cell.y * step < -ShopPlaces.HalfDepth)
+					{
+						Assert.Less(Mathf.Abs(cell.x * step - ShopPlaces.DoorX), 1f, interior.Id + ": a hole in the wall at " + (Vector2)cell * step);
+						street = true;
+						continue;
+					}
 					foreach (var way in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
 						if (!free.Contains(cell + way) && Free(cell + way))
 						{
@@ -1338,7 +1521,8 @@ namespace WebArtWork.CoffeeShop.Tests
 							open.Enqueue(cell + way);
 						}
 				}
-				Assert.Less(free.Count, 4000, "Nobody can leave the shop");
+				Assert.Less(free.Count, 4000, "Nobody can leave the shop except by the door");
+				Assert.IsTrue(street, interior.Id + ": the door is open");
 				foreach (var list in new[] { _game.Layout.Spots, _game.Play.Stains, _game.Play.Guests })
 					foreach (var spot in list)
 					{

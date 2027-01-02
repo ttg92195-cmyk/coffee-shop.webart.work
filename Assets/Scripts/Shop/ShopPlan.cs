@@ -49,6 +49,10 @@ namespace WebArtWork.CoffeeShop
 		public abstract float QueueYaw(int n);
 		/// <summary>Still on the street or in the door.</summary>
 		public abstract bool Outside(Vector3 place);
+		/// <summary>Between the walls: the player there has not left yet.</summary>
+		public virtual bool InShop(Vector3 place) => Area.Contains(new Vector2(place.x, place.z));
+		/// <summary>The opening of the entrance, in metres. Its middle is at the same place in every shop.</summary>
+		public Vector2 Door = new Vector2(1.76f, 2.34f);
 		/// <summary>From the street to a place in the queue.</summary>
 		public abstract Vector3[] ToQueue(int n);
 		/// <summary>From somewhere in the shop to another place in the queue.</summary>

@@ -75,9 +75,9 @@ Every shop loses some money. Good people, a manager and the right plan make it l
 | Loyalty cards | A free coffee taken twice |
 | Online orders | An order nobody picked up |
 
-At closing time the program also record the normal day: sales, ingredients, taxes, wages, deliveries, a count of the stock, and when the till was opened and closed. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
+At closing time the program also records the normal day: sales, ingredients, taxes, wages, deliveries, a count of the stock, and when the till was opened and closed. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
 
-**For the next version:** real software connects through `IActivitySink` of [3d-unity-journal](Packages/com.itkamianets.3d-unity-journal/README.md). Every activity has a stable id, a program, an amount and a person, and the outbox repeats what did not arrive. Nothing is sent anywhere yet.
+**For the next version:** real software connects through `IActivitySink` of [3d-unity-journal](https://github.com/IT-Kamianets/3d-unity-journal). Every activity has a stable id, a program, an amount and a person, and the outbox repeats what did not arrive. Nothing is sent anywhere yet.
 
 ## Goods
 
@@ -117,7 +117,7 @@ The plan is made by itself every Monday, a colleague steps in for the ill, raise
 
 ## Taxes and bills
 
-The owner is a sole trader. All rates are those of Ukraine in 2026, in one file: `Assets/Scripts/Business/Taxes2026.cs`. The law changes every January.
+The owner is a sole trader. All rates are those of Ukraine in 2026, in one file: `Taxes2026.cs` of [3d-unity-business](https://github.com/IT-Kamianets/3d-unity-business). The law changes every January.
 
 | What | How much |
 | --- | --- |

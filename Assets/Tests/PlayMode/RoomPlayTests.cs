@@ -1,16 +1,19 @@
-using System;
-using System.Collections;
+using ITKamianets.Engine.People;
 using System.Collections.Generic;
+using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.VRoom;
 using NUnit.Framework;
-using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop.Tests
 {
@@ -311,6 +314,9 @@ namespace WebArtWork.CoffeeShop.Tests
 			var play = _game.Play;
 			Assert.IsTrue(play.Playing);
 			Assert.IsTrue(_game.Layout.VRoom.Inside);
+			// The cashier works with a real till, not with the picture of one that stood there.
+			var tills = _game.Layout.VRoom.Things.Where(thing => RoomTags.Of(thing.Model) == RoomTags.Till).ToArray();
+			Assert.AreEqual(roleId == RoleIds.Cashier ? 1 : 0, tills.Count(thing => !thing.Root.gameObject.activeSelf));
 			var end = Time.realtimeSinceStartup + 90f;
 			var steps = 0;
 			object last = null;
@@ -328,6 +334,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			_game.EndShift();
 			yield return null;
 			Assert.IsFalse(_game.Layout.VRoom.Inside);
+			Assert.IsTrue(tills.All(thing => thing.Root.gameObject.activeSelf));
 			LogAssert.NoUnexpectedReceived();
 		}
 
@@ -341,6 +348,19 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return null;
 			Assert.AreEqual(RoleIds.Owner, play.RoleId);
 			Shot(Files[project] + "-owner", play.Lens);
+			// Out of the door and away.
+			Physics.SyncTransforms();
+			var out0 = _game.Layout.Plan.LookIn()[0];
+			Assert.IsFalse(Physics.CheckCapsule(new Vector3(out0.x, 0.4f, -5f), new Vector3(out0.x, 1.5f, -5f), 0.25f), "The entrance is open");
+			play.Motor.Teleport(out0, 180f);
+			yield return null;
+			yield return null;
+			Assert.IsTrue(play.Outside);
+			Assert.AreEqual(0f, play.Motor.transform.position.y, 0.1f);
+			play.Motor.Teleport(out0 + Vector3.back * RolePlay.LeavesAt, 180f);
+			yield return null;
+			yield return null;
+			Assert.IsFalse(play.Playing);
 			_game.StartShift(RoleIds.Client);
 			var end = Time.realtimeSinceStartup + 90f;
 			var frame = 0;
