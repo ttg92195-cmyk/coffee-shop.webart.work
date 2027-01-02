@@ -93,9 +93,9 @@ namespace WebArtWork.CoffeeShop
 				if (spot.Id.ToString() != post.Subject) continue;
 				var look = spot.transform.position;
 				var side = (post.Id * 5 % 3 - 1) * 0.8f;
-				var from = Mentor.PhotoStand(spot) + new Vector3(side, 1.55f, 0f);
-				if (spot.Id == Spot.Table) from = new Vector3(look.x + 1.1f + side * 0.4f, 1.6f, look.z + 1.7f);
-				from.x = Mathf.Clamp(from.x, -ShopPlaces.HalfWidth + 0.5f, ShopPlaces.HalfWidth - 0.5f);
+				var from = layout.Plan.PhotoStand(spot) + new Vector3(layout.VRoom != null ? 0f : side, 1.55f, 0f);
+				if (spot.Id == Spot.Table && layout.VRoom == null) from = new Vector3(look.x + 1.1f + side * 0.4f, 1.6f, look.z + 1.7f);
+				from.x = Mathf.Clamp(from.x, layout.Plan.Area.xMin + 0.5f, layout.Plan.Area.xMax - 0.5f);
 				var turn = Quaternion.LookRotation(look - from).eulerAngles;
 				return new[] { from.x, from.y, from.z, turn.y, turn.x, 46f };
 			}
@@ -107,22 +107,28 @@ namespace WebArtWork.CoffeeShop
 			// The post may be older than the interior: put the old one back for one picture.
 			var current = _game.Layout;
 			var room = _game.Play.Room;
-			var roomWasOn = room.activeSelf;
+			var inside = _game.Play.Playing;
 			if (current != layout)
 			{
 				if (current != null) current.gameObject.SetActive(false);
 				layout.gameObject.SetActive(true);
 			}
-			room.SetActive(true);
+			layout.ShowInside(room, true);
 			transform.SetPositionAndRotation(new Vector3(view[0], view[1], view[2]), Quaternion.Euler(view[4], view[3], 0f));
 			_camera.fieldOfView = view[5];
 			_camera.targetTexture = photo;
+			// A photo is taken by a phone in the shop, from where the player stood: without the haze of the street.
+			var haze = RenderSettings.fog;
+			RenderSettings.fog = false;
 			_camera.Render();
+			RenderSettings.fog = haze;
 			_camera.targetTexture = null;
-			room.SetActive(roomWasOn);
+			layout.ShowInside(room, inside && current == layout);
 			if (current == layout) return;
 			layout.gameObject.SetActive(false);
-			if (current != null) current.gameObject.SetActive(true);
+			if (current == null) return;
+			current.gameObject.SetActive(true);
+			current.ShowInside(room, inside);
 		}
 	}
 }

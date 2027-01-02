@@ -1,3 +1,4 @@
+using ITKamianets.Engine.Language;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -20,7 +21,7 @@ namespace WebArtWork.CoffeeShop
                 public static Font For(Language language)
                 {
                         var defaultFont = Default;
-                        if (language != Language.Myanmar) return defaultFont;
+                        if (language != Texts.Myanmar) return defaultFont;
                         if (_myanmar == null)
                         {
                                 _myanmar = Resources.Load<Font>("Fonts/Padauk-Regular");

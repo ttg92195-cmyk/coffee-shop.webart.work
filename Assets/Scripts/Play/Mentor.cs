@@ -1,4 +1,7 @@
+using ITKamianets.Engine.People;
 using System.Collections.Generic;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.Work;
 using UnityEngine;
 
@@ -11,10 +14,6 @@ namespace WebArtWork.CoffeeShop
 	public sealed class Mentor
 	{
 		const float Speed = 2.6f;
-		/// <summary>Behind the counter, next to the way out, where nobody works.</summary>
-		static readonly Vector3 Rest = new Vector3(-1.3f, 0f, 3.6f);
-		static readonly Vector3 BackGate = new Vector3(-2.25f, 0f, 4f);
-		static readonly Vector3 HallGate = new Vector3(-2.25f, 0f, ShopPlaces.AisleZ);
 
 		readonly RolePlay _play;
 		PersonView _view;
@@ -34,6 +33,7 @@ namespace WebArtWork.CoffeeShop
 		public string Name { get; private set; } = "";
 		public Vector3 Place => _view.transform.position;
 		RoleJob Job => _play.Job;
+		ShopPlan Plan => _play.Game.Layout.Plan;
 
 		/// <summary>What the colleague says now; null when they are quiet.</summary>
 		public string Line
@@ -48,6 +48,9 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
+		/// <summary>The words are about the step to do now, not only kind.</summary>
+		public bool Teaches => Job?.Step?.Tip != null && Line == Job.Step.Tip;
+
 		public void Begin(string roleId, Vector3 start)
 		{
 			var business = _play.Game.Business;
@@ -55,19 +58,20 @@ namespace WebArtWork.CoffeeShop
 			_leaving = _wasShowing = _acting = _corrected = false;
 			_line = null;
 			_lineUntil = 0f;
-			Here = !business.KnowsAll(roleId);
+			// Nobody teaches the owner or a guest.
+			Here = !Catalog.IsVisitor(roleId) && !business.KnowsAll(roleId);
 			if (!Here) return;
 
 			Employee colleague = null;
 			foreach (var employee in business.State.Team)
-				if (employee.RoleId == roleId) { colleague = employee; break; }
-			Name = Say.It(colleague?.Name ?? "Trainer");
+				if (business.IsHere(employee) && employee.RoleId == roleId) { colleague = employee; break; }
+			Name = Texts.It(colleague?.Name ?? "Trainer");
 			if (_view == null) _view = Object.Instantiate(_play.Game.Crowd.PersonPrefab, _play.transform);
 			_view.gameObject.SetActive(true);
 			_view.Dress(_play.Game.Crowd.Basis, colleague == null ? 11 : StaffView.Look(colleague), true, colleague == null ? Palette.Terracotta : Palette.Brand);
 			_view.Speed = Speed;
 			_view.Working = _view.Pointing = false;
-			_view.Place(Near(start, 1f, !business.WasShown(roleId)), 270f);
+			_view.Place(Plan.Near(start, 1f, !business.WasShown(roleId)), 270f);
 			Speak(business.WasShown(roleId) ? "Good to see you again. I am here if you need me." : "Hi! Watch me first, then you try it.", 4f);
 		}
 
@@ -79,7 +83,7 @@ namespace WebArtWork.CoffeeShop
 
 		void Speak(string english, float seconds)
 		{
-			SpeakNow(Say.It(english), seconds);
+			SpeakNow(Texts.It(english), seconds);
 			_polite = true;
 		}
 
@@ -94,7 +98,7 @@ namespace WebArtWork.CoffeeShop
 		public void Judged(double quality, string word)
 		{
 			if (!Here || Job.Showing || Job.Help == Help.Alone || quality >= Learning.GoodWork || Job.Step?.Tip == null) return;
-			if (Say.It(word) != Job.Step.Tip) SpeakNow(Say.It("Not quite. {0}", Job.Step.Tip), 5f);
+			if (Texts.It(word) != Job.Step.Tip) SpeakNow(Texts.It("Not quite. {0}", Job.Step.Tip), 5f);
 		}
 
 		public void TaskFinished(WorkResult result)
@@ -106,7 +110,7 @@ namespace WebArtWork.CoffeeShop
 				Speak("You do not need me any more. Good luck!", 5f);
 				Leave();
 			}
-			else if (result.Mastered) SpeakNow(Say.It("{0}: you know it now. No more help needed.", Say.It(result.Skill.Name)), 5f);
+			else if (result.Mastered) SpeakNow(Texts.It("{0}: you know it now. No more help needed.", Texts.It(result.Skill.Name)), 5f);
 			else if (result.Skill != null && _play.Game.Business.HelpWith(result.Skill) == Help.Check && _play.Game.Business.Learned(result.Skill) * 3 - 3 < result.Skill.Needed && result.Quality >= Learning.GoodWork)
 				Speak("You are doing well. From now on I only watch.", 5f);
 		}
@@ -115,10 +119,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			_leaving = true;
 			_view.Working = _view.Pointing = false;
-			var way = Way(Place, new Vector3(ShopPlaces.DoorLeaving.x, 0f, ShopPlaces.AisleZ));
-			way.Add(ShopPlaces.DoorLeaving);
-			way.Add(ShopPlaces.DoorOutside);
-			way.Add(ShopPlaces.StreetLeft);
+			var way = new List<Vector3>(Plan.Leave(Place)) { Plan.StreetLeft };
 			_view.Walk(() =>
 			{
 				Here = false;
@@ -163,36 +164,22 @@ namespace WebArtWork.CoffeeShop
 		{
 			var spot = _play.NextSpot();
 			if (spot == null) return;
-			var to = Job.Showing ? spot.Stand : Job.Help == Help.Alone ? Rest : Beside(spot);
-			if (step.Kind == StepKind.Photo) to = PhotoStand(spot) + (Job.Showing ? Vector3.zero : new Vector3(0.9f, 0f, 0f));
+			var to = Job.Showing ? spot.Stand : Job.Help == Help.Alone ? Plan.Rest : Beside(spot);
+			if (step.Kind == StepKind.Photo) to = Plan.PhotoStand(spot) + (Job.Showing ? Vector3.zero : new Vector3(0.9f, 0f, 0f));
 			var far = to - Place;
 			far.y = 0f;
 			// A step at the same place: nobody shuffles around.
 			if (far.magnitude < 0.25f) return;
-			_view.Walk(null, Way(Place, to).ToArray());
+			_view.Walk(null, Plan.Way(Place, to).ToArray());
 		}
-
-		public static Vector3 PhotoStand(WorkSpot spot) => new Vector3(spot.transform.position.x, 0f, Mathf.Min(spot.transform.position.z - 2.2f, 0.9f));
 
 		/// <summary>Next to the place, on the far side from the player, so the player sees who is talking.</summary>
 		Vector3 Beside(WorkSpot spot)
 		{
 			var stand = spot.Stand;
 			// Between two people who talk nobody stands.
-			if (spot.Id == Spot.Guest) return stand + new Vector3(0f, 0f, 0.85f);
-			return Near(stand, stand.x >= _play.Motor.transform.position.x ? 1f : -1f, false);
-		}
-
-		/// <summary>One step from a place, without standing in the row of people who work there.</summary>
-		static Vector3 Near(Vector3 stand, float side, bool atWork)
-		{
-			var back = Back(stand);
-			var desks = back && stand.x < BackGate.x;
-			// At the counter behind the row, at the kitchen before it; between two desks exactly in the middle.
-			var off = desks ? new Vector2(0.72f, 0f) : !back ? new Vector2(0.95f, 0f) : stand.z > 3.7f ? new Vector2(0.75f, -0.5f) : new Vector2(0.75f, atWork ? 0f : 0.65f);
-			var least = back && !desks ? -1.4f : -6.5f;
-			if (stand.x + side * off.x > 6.4f || stand.x + side * off.x < least) side = -side;
-			return stand + new Vector3(side * off.x, 0f, off.y);
+			if (spot.Id == Spot.Guest) return Plan.NearGuest(stand);
+			return Plan.Near(stand, stand.x >= _play.Motor.transform.position.x ? 1f : -1f, false);
 		}
 
 		/// <summary>Does the step like a player would, slowly enough to follow.</summary>
@@ -232,12 +219,13 @@ namespace WebArtWork.CoffeeShop
 					break;
 				case StepKind.Ask:
 				case StepKind.Change:
+				case StepKind.Enter:
 					if (!_acting)
 					{
 						// Says the answer aloud first.
 						_acting = true;
 						_actAt = Time.time + 2.2f;
-						SpeakNow(step.Kind == StepKind.Ask ? Say.It("{0} So: {1}", step.Tip, step.Question.Options[step.Question.Right]) : Say.It("{0} So: {1}", step.Tip, UiKit.Money(step.Change)), 2.2f);
+						SpeakNow(step.Kind == StepKind.Enter ? step.Tip : step.Kind == StepKind.Ask ? Texts.It("{0} So: {1}", step.Tip, step.Question.Options[step.Question.Right]) : Texts.It("{0} So: {1}", step.Tip, UiKit.Money(step.Change)), 2.2f);
 					}
 					else Job.ShowAnswer();
 					break;
@@ -253,50 +241,6 @@ namespace WebArtWork.CoffeeShop
 		{
 			var to = point - Place;
 			_view.Face(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
-		}
-
-		static bool Back(Vector3 place) => place.z > 2.9f;
-
-		/// <summary>Around the counter, the desks and the tables.</summary>
-		public static List<Vector3> Way(Vector3 from, Vector3 to)
-		{
-			var way = new List<Vector3>();
-			if (Back(from) && Back(to))
-			{
-				if ((from.x < BackGate.x) != (to.x < BackGate.x)) way.Add(BackGate);
-			}
-			else
-			{
-				if (Back(from))
-				{
-					way.Add(BackGate);
-					way.Add(HallGate);
-				}
-				else if ((to - from).magnitude > 1.3f) Aisle(way, from, false);
-				if (Back(to))
-				{
-					way.Add(HallGate);
-					way.Add(BackGate);
-				}
-				else if ((to - from).magnitude > 1.3f) Aisle(way, to, true);
-			}
-			way.Add(to);
-			return way;
-		}
-
-		/// <summary>Between the tables people walk where no table stands, then along the counter.</summary>
-		static void Aisle(List<Vector3> way, Vector3 place, bool towards)
-		{
-			if (place.z > -0.7f)
-			{
-				way.Add(new Vector3(place.x, 0f, ShopPlaces.AisleZ));
-				return;
-			}
-			var x = Mathf.Min(place.x + 1.25f, 6.3f);
-			var near = new Vector3(x, 0f, place.z);
-			var aisle = new Vector3(x, 0f, ShopPlaces.AisleZ);
-			way.Add(towards ? aisle : near);
-			way.Add(towards ? near : aisle);
 		}
 	}
 }

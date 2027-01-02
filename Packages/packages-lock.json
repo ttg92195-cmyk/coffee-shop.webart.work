@@ -24,6 +24,13 @@
       },
       "hash": "420a5affd9a11cd6f25a0d77848a3eedaa057658"
     },
+    "com.itkamianets.3d-unity-business": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-business.git#v0.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "6f163abca090395016970202949bc5cf01753d89"
+    },
     "com.itkamianets.3d-unity-character": {
       "version": "https://github.com/IT-Kamianets/3d-unity-character.git#v0.2.0",
       "depth": 0,
@@ -41,6 +48,15 @@
       "source": "git",
       "dependencies": {},
       "hash": "03cdcfd0d1667b6fdb2b16caaff73f5193c1aaec"
+    },
+    "com.itkamianets.3d-unity-devices": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-devices.git#v0.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.ugui": "2.7.0"
+      },
+      "hash": "bdac6c6d0c0f61d49b14227ab9ea322acc253b2d"
     },
     "com.itkamianets.3d-unity-graybox": {
       "version": "https://github.com/IT-Kamianets/3d-unity-graybox.git#v0.2.0",
@@ -62,12 +78,32 @@
       "hash": "f550a972dbd0a78e11b834781093f1bdc0181ebf"
     },
     "com.itkamianets.3d-unity-journal": {
-      "version": "file:com.itkamianets.3d-unity-journal",
+      "version": "https://github.com/IT-Kamianets/3d-unity-journal.git#v0.3.0",
       "depth": 0,
-      "source": "embedded",
+      "source": "git",
       "dependencies": {
         "com.unity.ugui": "2.7.0"
-      }
+      },
+      "hash": "dbc40f5b91c78029643cf083baccf40f8283bd24"
+    },
+    "com.itkamianets.3d-unity-language": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-language.git#v0.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.itkamianets.3d-unity-core": "0.2.0"
+      },
+      "hash": "a2e76e55d889e802fda4852bd87ec3e899f598b0"
+    },
+    "com.itkamianets.3d-unity-people": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-people.git#v0.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.itkamianets.3d-unity-graybox": "0.2.0",
+        "com.itkamianets.3d-unity-street": "0.1.0"
+      },
+      "hash": "757f6e50395719282770a4117bcb891a3d15a04d"
     },
     "com.itkamianets.3d-unity-save": {
       "version": "https://github.com/IT-Kamianets/3d-unity-save.git#v0.2.0",
@@ -79,18 +115,52 @@
       "hash": "528f16128cf6f0c888155924e58f839979b877e4"
     },
     "com.itkamianets.3d-unity-service": {
-      "version": "file:com.itkamianets.3d-unity-service",
+      "version": "https://github.com/IT-Kamianets/3d-unity-service.git#v0.2.0",
       "depth": 0,
-      "source": "embedded",
-      "dependencies": {}
+      "source": "git",
+      "dependencies": {},
+      "hash": "24492b96a2f0f1ac24f2e70d0addc4939a56b0a6"
+    },
+    "com.itkamianets.3d-unity-simui": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-simui.git#v0.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.itkamianets.3d-unity-core": "0.2.0",
+        "com.itkamianets.3d-unity-input": "0.2.0",
+        "com.itkamianets.3d-unity-language": "0.1.0",
+        "com.itkamianets.3d-unity-topdown-camera": "0.2.0",
+        "com.itkamianets.3d-unity-ui": "0.2.0",
+        "com.unity.ugui": "2.7.0"
+      },
+      "hash": "a5c3113862c1e9077837606eec111c03d74539f2"
     },
     "com.itkamianets.3d-unity-social": {
-      "version": "file:com.itkamianets.3d-unity-social",
+      "version": "https://github.com/IT-Kamianets/3d-unity-social.git#v0.2.0",
       "depth": 0,
-      "source": "embedded",
+      "source": "git",
       "dependencies": {
         "com.unity.ugui": "2.7.0"
-      }
+      },
+      "hash": "515db6cc0089e3814cbb8c7bc9453af78bf06ad8"
+    },
+    "com.itkamianets.3d-unity-stock": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-stock.git#v0.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "8f019d5a65e26449c95782667c691ca50d49e10f"
+    },
+    "com.itkamianets.3d-unity-street": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-street.git#v0.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.itkamianets.3d-unity-graybox": "0.2.0",
+        "com.unity.cloud.gltfast": "6.21.0",
+        "com.unity.render-pipelines.universal": "17.7.0"
+      },
+      "hash": "7787be0538a0f0ab7690ac3ef04f125a439fb535"
     },
     "com.itkamianets.3d-unity-synth": {
       "version": "https://github.com/IT-Kamianets/3d-unity-synth.git#v0.1.0",
@@ -98,6 +168,13 @@
       "source": "git",
       "dependencies": {},
       "hash": "b8dbb92bbeeba4957fc2ef206ee234c2ec73edd4"
+    },
+    "com.itkamianets.3d-unity-till": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-till.git#v0.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "60c6038f579c328550bdcd377fb7358713ca8fa0"
     },
     "com.itkamianets.3d-unity-topdown-camera": {
       "version": "https://github.com/IT-Kamianets/3d-unity-topdown-camera.git#v0.2.0",
@@ -129,21 +206,48 @@
       },
       "hash": "aca6168d878a305cadc383824b2127a8ebb463b4"
     },
-    "com.itkamianets.3d-unity-work": {
-      "version": "file:com.itkamianets.3d-unity-work",
+    "com.itkamianets.3d-unity-vroom": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-vroom.git#v0.1.0",
       "depth": 0,
-      "source": "embedded",
-      "dependencies": {}
+      "source": "git",
+      "dependencies": {
+        "com.unity.cloud.gltfast": "6.21.0",
+        "com.unity.nuget.newtonsoft-json": "3.2.2",
+        "com.unity.render-pipelines.universal": "17.7.0",
+        "com.unity.modules.unitywebrequest": "1.0.0",
+        "com.unity.modules.physics": "1.0.0"
+      },
+      "hash": "bf49693b0d5a7576d52af1f451386c5204303b82"
+    },
+    "com.itkamianets.3d-unity-work": {
+      "version": "https://github.com/IT-Kamianets/3d-unity-work.git#v0.3.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "e03526ff1a8a3b099fcc5d614e6f33fcea8e5927"
     },
     "com.unity.burst": {
       "version": "2.0.0",
-      "depth": 2,
+      "depth": 1,
       "source": "builtin",
       "dependencies": {}
     },
+    "com.unity.cloud.gltfast": {
+      "version": "6.21.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.burst": "1.8.30",
+        "com.unity.collections": "2.6.8",
+        "com.unity.mathematics": "1.3.3",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.unitywebrequest": "1.0.0"
+      },
+      "url": "https://packages.unity.com"
+    },
     "com.unity.collections": {
       "version": "6.7.0",
-      "depth": 2,
+      "depth": 1,
       "source": "builtin",
       "dependencies": {
         "com.unity.burst": "1.8.25",
@@ -185,6 +289,12 @@
       "dependencies": {
         "com.unity.modules.uielements": "1.0.0"
       }
+    },
+    "com.unity.mathematics": {
+      "version": "1.4.0",
+      "depth": 1,
+      "source": "builtin",
+      "dependencies": {}
     },
     "com.unity.nuget.mono-cecil": {
       "version": "1.11.6",
@@ -278,7 +388,7 @@
     },
     "com.unity.test-framework.performance": {
       "version": "6.7.0",
-      "depth": 3,
+      "depth": 2,
       "source": "builtin",
       "dependencies": {
         "com.unity.test-framework": "1.1.33",

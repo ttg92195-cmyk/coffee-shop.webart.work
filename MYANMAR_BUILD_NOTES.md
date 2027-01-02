@@ -230,3 +230,35 @@ screenshot zoom များ) မှ ရသော **အမှန်တွေ့�
   ပုံစံတိုက်စားပြီးမှ — တိုက်ရိုက်ကိန်းထည့်မနေနှင့်။
 - Coordinate rule: dynamic font အတွက် 1 font px (fontSize တန်ဖိုး) = 1 canvas local
   unit (pixelsPerUnit = canvas.scaleFactor နှင့် ပိုင်းပြီး ပြန်ရ)။
+
+---
+
+## 10. Engine package refactor နှင့် merge (2027-01-02) — adapter ဗိသျကာအသစ်
+
+Upstream (WebArtWork master) က engine code များကို **package ၂၄ ခု** (IT-Kamianets repos,
+`Packages/manifest.json` တွင် tag pin) အဖြစ် ခွဲထုတ်ခဲ့သည်။ `Say.cs`, `SignText.cs`,
+`UiKit.cs` တို့ကို package များထဲ ရွှေ့သဖြင့် ဤ branch မှ တိုက်ရိုက် ပြင်လို့ မရတော့ပါ။
+ဆုံးဖြတ်ချက် — **in-repo adapter** (package များကို upstream အတိုင်း ထား၊ repo fork မလုပ်):
+
+| ဖိုင် (အသစ်) | တာဝန် |
+|---|---|
+| `Assets/Scripts/Texts/Texts.cs` | `Say` package adapter — `Texts.Myanmar` = `(Language)2` (enum cast), `Texts.It()` = Myanmar book ကို အရင် lookup ပြီး `Say.It` သို့ ကျဆင်း, `Texts.Load()` = package `Say.Load()` ပြီးမှ stored Myanmar (int 2) ကို ပြန် Use (package Load က English/Ukrainian သာ သိသဖြင့် coercion ဖြစ်သည်), `Texts.SetState/Raw/Stopwatch/Duration` wrapper |
+| `Assets/Scripts/Screens/MmKit.cs` | package `UiKit` (sealed) wrapper — text ကို အရင် `Texts.It()` ဖြင့် ပြန်ပြီးမှ kit သို့ ပေး၊ Myanmar ဖြစ်လျှင် label ပေါ် `MyanmarText.SwapOn` + Padauk font + overflow settings (feat UiKit ၏ Fit logic)။ InputField တွင် placeholder/textComponent ကို swap ပြီး **field ပေါ် ပြန်တပ်ရမည်** (SwapOn က Text ဟောင်းကို DestroyImmediate လုပ်သည်) |
+| `Assets/Scripts/Texts/WorldSign.cs` | feat branch ၏ `SignText.cs` ကို နာမည်ပြောင်း port — package SignText နှင့် မနာမည်တူစေရန်။ `ShopSceneBuilder.Sign()` နှင့် `MenuBoard` တွင် `WorldSign` သုံး |
+
+### ၁၀.၁ စည်းမျဉ်းအသစ် (နောက် session အတွက်)
+
+- Game code တွင် **`Say.It` ကို မရေးပါနှင့်** — `Texts.It` သာ။ `Say.Language`, `Say.Changed`,
+  `Say.Choose`, `Say.Fixed` (package) ကို တိုက်ရိုက်သုံးနိုင်သည် (Myanmar = `Texts.Myanmar` cast)။
+- Panel များ၏ `_kit` field/param type သည် **`MmKit`** — package `UiKit` static (`UiKit.Money`,
+  `UiKit.Look` စသဖြင့်) များကိုမူ တိုက်ရိုက်သုံး။ Kit မှ ပြန်ရသော label အသစ်တွင် Myanmar hook
+  လိုလျှင် `MmKit` ထဲသာ ထည့်ပါ။
+- ဘာသာပြန် အသစ်ထည့်လျှင် `Ukrainian.Texts` မှာလည်း ရှိရမည် (test)။ Myanmar book သည်
+  `Ukrainian.Texts ∪ SimUiTexts` အားလုံးကို ဖုံးရမည် — `Myanmar_HasEveryTextOfTheCatalog` test
+  ဖြင့် စစ်သည်။ master merge တွင် key ၁၁၂၇ ခု အသစ် ထည့်ခဲ့ပြီး (production, social, journal,
+  street content) — စုစုပေါင်း ၁၇၅၁။
+- `LanguageTests.ScreenFiles()` သည် master စာရင်း (၆၀ ဖိုင် + WorkRun package path) — feat
+  စာရင်းမဟုတ်တော့ပါ။ `Screens/UiKit.cs` entry ကို ဖျက်ပြီးသား (ဖိုင် မရှိတော့)။
+- Menu layout: ဘာသာပြောင်းခလုတ် y=124 h=72၊ တစ်ဆင့် 86 — master ၏ Power cuts ခလုတ် (y=296)
+  အပါအဝင် ၇ ခု။ Save-and-quit (desktop သာ) y=640၊ Move text y = mobile 650 / desktop 730။
+- compile စစ်ခြင်းကို CI (APK build) ဖြင့်သာ လုပ်နိုင်သည် — sandbox တွင် Unity မရှိ။

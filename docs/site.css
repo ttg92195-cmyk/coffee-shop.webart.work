@@ -56,3 +56,17 @@ footer a { color: var(--cream); }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 #download .btn.quiet { background: var(--cream); }
+
+.guide section { padding-top: 3.5rem; }
+.guide section:last-child { padding-bottom: 5rem; }
+.guide .wrap > ol:not(.steps), .guide .wrap > ul { max-width: 46rem; padding-left: 1.4rem; }
+.guide li + li { margin-top: .5rem; }
+.guide .steps { grid-template-columns: minmax(0, 1fr); max-width: 46rem; gap: 1.5rem; }
+.guide .wrap > h3 { margin-top: 2.25rem; }
+.guide li, .guide p { overflow-wrap: break-word; }
+.guide code { font: .92em/1.5 ui-monospace, Consolas, monospace; white-space: nowrap; background: var(--oat); border-radius: 6px; padding: .1em .35em; }
+.guide pre { max-width: 100%; overflow-x: auto; margin: 1rem 0; padding: 1.1rem 1.25rem; border-radius: 14px; background: var(--dark); color: var(--cream); tab-size: 4; }
+.guide pre code { background: none; padding: 0; white-space: pre; }
+.scroll { overflow-x: auto; margin: 1.5rem 0; }
+.kinds { width: 100%; min-width: 44rem; border-collapse: collapse; }
+.kinds th, .kinds td { text-align: left; padding: .8rem 1rem .8rem 0; border-top: 1px solid var(--line); vertical-align: top; }

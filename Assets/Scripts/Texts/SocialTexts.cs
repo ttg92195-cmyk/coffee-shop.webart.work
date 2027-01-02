@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ITKamianets.Engine.Language;
 using ITKamianets.Engine.Service;
 
 namespace WebArtWork.CoffeeShop
@@ -7,6 +8,7 @@ namespace WebArtWork.CoffeeShop
 	public static class SocialTexts
 	{
 		public const string Opened = "We are open! Come and say hello.";
+		public const string Closing = "We close for a few days: our room gets a new look. See you soon!";
 		public const string NewLook = "We look different now. Come and see!";
 
 		public static readonly IReadOnlyList<(string Who, string Right, string Wrong1, string Wrong2, string Why)> Posts = new[]
@@ -15,6 +17,23 @@ namespace WebArtWork.CoffeeShop
 			("people on the way to work", "Your coffee is ready in two minutes, from 08:00.", "Stay with us for the whole evening.", "Our chairs are made of oak.", "In the morning people care about time."),
 			("families", "Cocoa and cake on Sunday, and room for a pram.", "Strong espresso for strong nights.", "Quiet zone: no children.", "Show families that they are welcome."),
 			("office teams nearby", "Ten coffees for your meeting: order online by 10:00.", "One coffee, one friend, one evening.", "We like offices.", "Offer something a team needs."),
+		};
+
+		/// <summary>What the specialist writes between the offers: a page needs more than advertising.</summary>
+		public static readonly IReadOnlyList<string> Everyday = new[]
+		{
+			"Good morning! The first cup of the day is waiting for you.",
+			"Fresh desserts are in the display. Which one is yours?",
+			"Latte or cappuccino? Tell us in the comments.",
+			"How we steam milk: slowly, and never twice.",
+			"Our favourite table is free this afternoon.",
+			"Meet the team: ask us how we drink our own coffee.",
+			"A small tip: drink water before an espresso.",
+			"Bring a friend. Coffee tastes better for two.",
+			"No sugar? Try milk that is steamed well: it is sweet by itself.",
+			"Thank you for your kind words this week!",
+			"Coffee to go, and a minute to say hello.",
+			"Which music should we play tomorrow?",
 		};
 
 		static readonly string[] Unknown = { "It was all right." };
@@ -34,12 +53,16 @@ namespace WebArtWork.CoffeeShop
 			[ReasonIds.NoHelp] = new[] { "I had a problem and nobody came.", "Nobody wanted to listen to me." },
 			[ReasonIds.NoDesserts] = new[] { "The display was empty again.", "I came for a cake and there was none." },
 			[ReasonIds.NoMilk] = new[] { "They ran out of milk!", "No beans, no cups, no coffee." },
+			[ReasonIds.SoldOut] = new[] { "What I wanted was sold out.", "Half of the menu was not there today." },
 			[ReasonIds.NoInvoice] = new[] { "I asked for an invoice and still wait.", "They could not find my payment." },
 			[ReasonIds.NoNews] = new[] { "No news here. Are you still open?", "I asked a question here and got no answer." },
 		};
 
 		static readonly string[] Loved = { "So cozy!", "I am coming today.", "This looks delicious.", "See you on Sunday!", "My favourite place." };
 		static readonly string[] Ignored = { "And?", "What is this about?", "Is this an advert?" };
+
+		/// <summary>Under one more post when there were too many already.</summary>
+		static readonly string[] Tired = { "Again? You were here this morning.", "So many posts lately.", "I will turn the sound off." };
 
 		public static string Of(Review review)
 		{
@@ -50,9 +73,9 @@ namespace WebArtWork.CoffeeShop
 		public static string Guest(int number) => Catalog.FirstNames[number % Catalog.FirstNames.Length];
 
 		/// <summary>What people write under a post of this quality.</summary>
-		public static string Comment(double quality, int number)
+		public static string Comment(double quality, int number, bool tired = false)
 		{
-			var texts = quality >= 0.5 ? Loved : Ignored;
+			var texts = tired ? Tired : quality >= 0.5 ? Loved : Ignored;
 			return texts[number % texts.Length];
 		}
 
@@ -61,13 +84,16 @@ namespace WebArtWork.CoffeeShop
 		{
 			yield return Opened;
 			yield return NewLook;
+			yield return Closing;
 			yield return Unknown[0];
 			foreach (var post in Posts)
 				foreach (var text in new[] { post.Who, post.Right, post.Wrong1, post.Wrong2, post.Why }) yield return text;
 			foreach (var texts in Reviews.Values)
 				foreach (var text in texts) yield return text;
+			foreach (var text in Everyday) yield return text;
 			foreach (var text in Loved) yield return text;
 			foreach (var text in Ignored) yield return text;
+			foreach (var text in Tired) yield return text;
 		}
 	}
 }

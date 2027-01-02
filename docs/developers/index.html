@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="uk">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Додайте свою програму в гру | Coffee Shop Business Simulator</title>
+	<meta name="description" content="Як додати справжній продукт у Coffee Shop Business Simulator: скопіюйте папку схожого, змініть її, запустіть тести, відкрийте pull request.">
+	<link rel="canonical" href="https://coffee-shop.webart.work/developers/">
+	<link rel="alternate" hreflang="uk" href="https://coffee-shop.webart.work/developers/">
+	<link rel="alternate" hreflang="en" href="https://coffee-shop.webart.work/en/developers/">
+	<link rel="alternate" hreflang="x-default" href="https://coffee-shop.webart.work/developers/">
+	<link rel="icon" href="/favicon.ico" sizes="48x48">
+	<link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any">
+	<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+	<meta property="og:type" content="article">
+	<meta property="og:title" content="Додайте свою програму в гру">
+	<meta property="og:description" content="Як додати справжній продукт у Coffee Shop Business Simulator: скопіюйте папку схожого, змініть її, запустіть тести, відкрийте pull request.">
+	<meta property="og:url" content="https://coffee-shop.webart.work/developers/">
+	<meta property="og:image" content="https://coffee-shop.webart.work/seo-image.jpg">
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="theme-color" content="#1f5c4d">
+	<link rel="stylesheet" href="/site.css">
+</head>
+<body class="guide">
+	<a class="skip" href="#main">Перейти до вмісту</a>
+	<header>
+		<div class="wrap">
+			<a class="brand" href="/"><img src="/favicon.svg" alt="" width="40" height="40">Coffee Shop Business Simulator</a>
+			<nav aria-label="Головне меню"><a href="#start">Підготовка</a><a href="#add">Додати свою</a><a href="#kinds">Три види</a><a href="#send">Pull request</a></nav>
+			<div class="lang" role="group" aria-label="Мова"><a href="/developers/" lang="uk" hreflang="uk" aria-label="Українська" aria-current="page">UA</a><a href="/en/developers/" lang="en" hreflang="en" aria-label="English">EN</a></div>
+		</div>
+	</header>
+	<main id="main">
+		<div class="hero">
+			<div class="wrap">
+				<h1>Додайте свою програму в гру.</h1>
+				<p class="lead">Гравці ведуть кав’ярню зі справжніми продуктами: Waiter Cloud, VRoom та EduDB. Ваш може стати наступним, який вони оберуть. Скопіюйте папку схожого продукту, зробіть її своєю й надішліть pull request.</p>
+			</div>
+		</div>
+		<section id="kind">
+			<div class="wrap">
+				<h2>Якого виду ваша програма?</h2>
+<div class="scroll"><table class="kinds"><thead><tr><th scope="col">Що робить ваш продукт</th><th scope="col">Клас</th><th scope="col">Яку папку копіювати</th><th scope="col">Де її бачить гравець</th></tr></thead><tbody><tr><td>Веде кав’ярню: каса, склад, зміни, рахунки</td><td><code>CrmSoftware</code></td><td><code>WaiterCloud/</code></td><td>CRM</td></tr><tr><td>Малює кімнати у 3D</td><td><code>InteriorSoftware</code></td><td><code>VRoom/</code></td><td>Інтер’єр</td></tr><tr><td>Знаходить людей на роботу</td><td><code>HiringSoftware</code></td><td><code>EduDB/</code></td><td>Команда</td></tr></tbody></table></div><p>Щойно програм одного виду стає дві, гра показує кнопку <b>Інші програми</b> і список для вибору. Робити це самим не треба. Якщо ваш продукт робить щось інше, спершу <a href="https://github.com/WebArtWork/coffee-shop.webart.work/issues">створіть issue</a>: новий вид змінює саму гру.</p>
+			</div>
+		</section>
+		<section id="tree">
+			<div class="wrap">
+				<h2>Як це побудовано</h2>
+<p>Кожен продукт має одну папку з усім, що йому належить. Решта гри не називає жодного продукту: вона питає бібліотеку.</p><pre><code>Assets/Scripts/Software/
+	SoftwareLibrary.cs      список, один рядок на кожну
+	CrmSoftware.cs          договір: тарифи, кольори, сторінки
+	InteriorSoftware.cs     договір: читає проєкти
+	HiringSoftware.cs       договір: люди
+	WaiterCloud/            один продукт
+		WaiterCloud.cs
+		WaiterCloudTexts.cs
+		Resources/waiter-cloud.png
+	VRoom/
+	EduDB/</code></pre>
+			</div>
+		</section>
+		<section id="start">
+			<div class="wrap">
+				<h2>Підготовка</h2>
+<ol><li>Установіть <a href="https://unity.com/download">Unity Hub</a> і Unity <b>6000.7.1f1</b>, саме цю версію.</li><li>Зробіть fork <a href="https://github.com/WebArtWork/coffee-shop.webart.work">репозиторію</a> на GitHub, склонуйте його й створіть гілку:<pre><code>git clone https://github.com/&lt;your-name&gt;/coffee-shop.webart.work.git
+cd coffee-shop.webart.work
+git switch -c feat/software-my-crm</code></pre></li><li>Відкрийте папку в Unity Hub. Перший запуск завантажує пакети рушія і триває кілька хвилин.</li><li>Відкрийте сцену <code>Assets/Scenes/Main</code> і натисніть Play.</li></ol>
+			</div>
+		</section>
+		<section id="add">
+			<div class="wrap">
+				<h2>Додайте свою, крок за кроком</h2>
+<ol class="steps"><li><h3>Скопіюйте папку</h3><p>В Unity, у вікні Project, виберіть папку схожого продукту й натисніть Ctrl+D. Назвіть копію як свій продукт. Копіюйте в Unity, а не у Провіднику: копія ззовні бере з собою файли <code>.meta</code>, і тоді два файли мають однаковий id. Unity показує помилки про однакові назви, поки ви не зробите наступний крок.</p></li><li><h3>Перейменуйте класи</h3><p><code>WaiterCloud</code> стає <code>MyCrm</code>, <code>WaiterCloudTexts</code> стає <code>MyCrmTexts</code>, файли теж. З копії Waiter Cloud видаліть клас <code>PlanIds</code>: він належить тому продукту.</p></li><li><h3>Напишіть, хто ви</h3><p><code>Id</code> малими літерами через дефіс, наприклад <code>my-crm</code>. Він потрапляє у збереження гравців, тому змінити його вже не можна. Далі <code>Name</code> (до 20 літер), <code>Kind</code> (до 50), <code>About</code> (до 110) і <code>Site</code>.</p></li><li><h3>Додайте логотип</h3><p>Квадратний PNG, 256 x 256 вистачить, у <code>Resources</code> вашої папки. Його назва збігається з id: <code>my-crm.png</code>.</p></li><li><h3>Перекладіть</h3><p>Гра говорить англійською та українською. Англійський текст у коді є ключем, а ваш файл <code>Texts</code> має український для кожного.</p></li><li><h3>Додайте один рядок до списку</h3><p>У <code>SoftwareLibrary.cs</code>, у кінці списку вашого виду:</p><pre><code>static readonly List&lt;CrmSoftware&gt; Programs = new List&lt;CrmSoftware&gt;
+{
+	new WaiterCloud(),
+	new MyCrm(),
+};</code></pre></li><li><h3>Подивіться</h3><p>Натисніть Play і відкрийте CRM, Інтер’єр або Команду, далі <b>Інші програми</b>.</p></li></ol>
+			</div>
+		</section>
+		<section id="kinds">
+			<div class="wrap">
+				<h2>Що має робити кожен вид</h2>
+<h3>CRM</h3><ul><li><b>Тарифи.</b> Від одного до трьох, від найдешевшого до найдорожчого. Перший коштує 0: він лишається, коли гравець не платить. Якщо безплатного тарифу у вас немає, додайте тариф без жодної частини. Ціни справжні, у гривнях на місяць.</li><li><b>Частини.</b> Тариф відкриває частини бізнесу: <code>Pos</code> (каса), <code>Stock</code> (склад), <code>Accounting</code> (облік), <code>Shifts</code> (зміни), <code>Loyalty</code> (лояльність), <code>OnlineOrders</code> (онлайн-замовлення). Частина діє однаково в кожній CRM, тож ніхто не виграє числами. Один із тарифів має мати касу.</li><li><b>Id тарифів</b> починаються з вашого id: <code>my-crm-start</code>. Вони теж є у збереженнях.</li><li><b>Кольори</b> у <code>CrmTheme</code>. Тест перевіряє, що їх усім легко читати.</li></ul><pre><code>new Plan
+{
+	Id = &quot;my-crm-start&quot;, Name = &quot;Start&quot;, MonthFee = 500,
+	Adds = &quot;Adds the till and shifts&quot;,
+	Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts },
+},</code></pre><h3>Власні сторінки</h3><p>Усі сторінки ви отримуєте одразу, у ваших кольорах. Щоб намалювати свою, перевизначте <code>Page</code> (планшет і телефон) або <code>Device</code> (екран того, хто працює) й поверніть <code>true</code>. Сторінка лише показує числа. Вона не змінює бізнес і не пояснює, як робити роботу: це роблять колеги.</p><pre><code>public override bool Page(GameScreens.Place page, CrmPage on)
+{
+	// Everything else stays on the shared pages.
+	if (page != GameScreens.Place.Dashboard) return false;
+	CrmLook.Header(on.Kit, on.Panel, on.Area.width, 32, &quot;Dashboard&quot;, Name, null, 84);
+	var sales = CrmLook.Stat(on.Kit, on.Panel, &quot;Sales today&quot;, 32, 120, 300, 120);
+	on.Live = () =&gt; sales.text = UiKit.Money(on.Business.State.Today.Sales);
+	return true;
+}</code></pre><h3>Інтер’єр</h3><ul><li><code>FindId</code> знаходить id проєкту в посиланні, яке вставив гравець, або повертає <code>null</code>.</li><li><code>Open</code> повертає <code>RoomSource</code>. Він читає проєкт і робить із нього <code>VRoomProject</code>: стіни, двері, вікна й меблі, у метрах. Це спільний формат рушія, а не лише VRoom.</li><li><code>Catalog</code> каже, чим є кожна річ, за допомогою тегів на кшталт <code>coffee:till</code> чи <code>coffee:machine</code>. Усі вони є в <code>RoomTags</code>. Кімната без каси й кавомашини відкриється, але нічого не заробить.</li><li>Моделі: бінарні файли glTF (<code>.glb</code>) через https, до 48 МБ кожна.</li><li>Зберігайте копію на пристрої, щоб кімната відкривалася й без мережі. Лише читання: без входу, без запису, і нічого про гравця не надсилати.</li></ul><h3>Люди</h3><ul><li>Потрібні лише слова й логотип. Гра вигадує людей за вашим id і днем, тому у вашому сервісі інші люди, ніж у сусідньому.</li><li><code>Knows</code> каже, для яких ролей хтось є. Сервіс лише для кухарів повертає <code>true</code> для <code>RoleIds.Chef</code> і <code>RoleIds.PastryCook</code>.</li><li>Не додавайте справжніх людей, навіть їхніх імен.</li></ul>
+			</div>
+		</section>
+		<section id="test">
+			<div class="wrap">
+				<h2>Перевірте</h2>
+<p>В Unity відкрийте <b>Window, General, Test Runner</b>. Спершу запустіть <code>SoftwareTests</code>: це кілька секунд, і тести словами скажуть, чого бракує. Далі запустіть усі EditMode та PlayMode. <code>AYearAway_IsQuick</code> вимірює швидкість і може не пройти на повільному комп’ютері: напишіть про це в pull request.</p>
+			</div>
+		</section>
+		<section id="send">
+			<div class="wrap">
+				<h2>Відкрийте pull request</h2>
+<ol><li>Змінюйте лише свою папку й один рядок у <code>SoftwareLibrary.cs</code>. Якщо для вас треба змінити саму гру, спершу створіть issue.</li><li>Додайте в commit файли <code>.meta</code>, які Unity створила для ваших файлів.</li><li>Надішліть гілку й відкрийте pull request у <code>master</code>. Додайте два зображення: вашу картку у списку і ваш екран у грі.</li><li>Спершу код перевіряє CodeRabbit, потім людина з Web Art Work. На кожен коментар дайте виправлення або пояснення.</li><li>Після злиття ваш продукт буде в наступному релізі.</li></ol><h3>Перед відправленням</h3><ul><li>Продукт справжній, і ви маєте право на його назву й логотип.</li><li>Ціни та обіцянки такі самі, як на вашому сайті.</li><li>Жодних ключів, токенів чи паролів у коді. Репозиторій публічний.</li><li>Нові пакети лише після issue.</li><li>Жодних текстів про чужі продукти, і нічого про те, що вони гірші.</li><li>Ваш код отримує ліцензію MIT цього репозиторію.</li></ul>
+			</div>
+		</section>
+	</main>
+	<footer>
+		<div class="wrap">Створено у <a href="https://webart.work">Web Art Work</a> на <a href="https://3d.itkamianets.com">IT Kamianets 3D Engine</a>. <a href="https://github.com/WebArtWork/coffee-shop.webart.work">Код і відгуки</a></div>
+	</footer>
+</body>
+</html>

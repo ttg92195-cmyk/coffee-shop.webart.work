@@ -1,8 +1,8 @@
+using ITKamianets.Engine.Street;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
-	public enum FloorKind { Concrete, Planks, Tiles, Terrazzo }
 	public enum WallKind { Plaster, Brick }
 
 	/// <summary>The colours and materials of one interior. The scene builder builds with it, the shop panel shows its swatches.</summary>

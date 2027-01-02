@@ -7,6 +7,9 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>Plays a shift by itself, through the same places and presses as a player. For tests and the photo tour only.</summary>
 	public static class AutoWorker
 	{
+		/// <summary>Which option is taken when every one is right.</summary>
+		public static int Taste;
+
 		/// <summary>Call once per frame.</summary>
 		public static void Work(RolePlay play)
 		{
@@ -16,6 +19,12 @@ namespace WebArtWork.CoffeeShop
 			if (job.Asking)
 			{
 				if (step.Kind == StepKind.Ask) job.Answer(step.Question.Right);
+				else if (step.Kind == StepKind.Choose) job.Answer(Mathf.Min(Taste, step.Question.Options.Length - 1));
+				else if (step.Kind == StepKind.Enter)
+				{
+					if (job.Entered.Count < step.Wanted.Length) job.Enter(step.Wanted[job.Entered.Count]);
+					else job.ConfirmEntered();
+				}
 				else if (job.Paid == step.Change) job.GiveChange();
 				else
 				{
@@ -34,8 +43,13 @@ namespace WebArtWork.CoffeeShop
 				return;
 			}
 			var target = play.NextSpot();
-			if (target == null) return;
+			if (target == null)
+			{
+				if (step.Anywhere) play.Act();
+				return;
+			}
 			if (play.Focus != target) play.GoTo(target, step.Kind == StepKind.Photo);
+			else if (step.Kind == StepKind.Watch) return;
 			else if (step.Kind == StepKind.Hold) play.HoldNow();
 			else play.Act();
 		}

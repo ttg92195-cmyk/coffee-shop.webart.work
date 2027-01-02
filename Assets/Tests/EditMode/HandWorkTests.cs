@@ -11,10 +11,10 @@ namespace WebArtWork.CoffeeShop.Tests
 		static Business NewShop(params string[] team)
 		{
 			var business = new Business(new BusinessState());
-			business.BuySoftware(SoftwareIds.Pos);
+			business.ChoosePlan(PlanIds.Start);
 			business.UseInterior(InteriorIds.Cozy);
 			business.OpenShop();
-			foreach (var role in team) Assert.IsNull(business.Hire(business.Candidates(role)[0]));
+			foreach (var role in team) Crew.Hire(business, role);
 			return business;
 		}
 
@@ -30,6 +30,12 @@ namespace WebArtWork.CoffeeShop.Tests
 				if (job.Asking)
 				{
 					if (step.Kind == StepKind.Ask) job.Answer(well ? step.Question.Right : (step.Question.Right + 1) % step.Question.Options.Length);
+					else if (step.Kind == StepKind.Enter)
+					{
+						foreach (var id in step.Wanted) job.Enter(id);
+						if (!well) job.TakeBack(step.Wanted[0]);
+						job.ConfirmEntered();
+					}
 					else
 					{
 						job.Pay(well ? step.Change : step.Change + 1);
@@ -153,6 +159,7 @@ namespace WebArtWork.CoffeeShop.Tests
 					var business = NewShop(RoleIds.Barista, RoleIds.Cashier);
 					business.State.Cash = 100000;
 					business.State.Rating = 3.5;
+					business.State.Popularity = 0.6;
 					business.State.Cleanliness = 0.6;
 					business.State.Tick = Business.DayTicks * from;
 					if (works) business.StartShift(role.Id);
@@ -160,9 +167,12 @@ namespace WebArtWork.CoffeeShop.Tests
 					{
 						business.WantsOrder = works;
 						business.Advance(1);
-						if (works && i % 25 == 24) business.FinishWork(1);
+						if (!works || i % 25 != 24) continue;
+						// One post a day; the rest of the time nobody makes more of them.
+						if (role.Id == RoleIds.Marketing && i % Business.DayTicks == 124) business.Draft = new PostDraft { Subject = "Display", Text = SocialTexts.Posts[0].Right };
+						business.FinishWork(1);
 					}
-					return business.State.Cash;
+					return business.Worth;
 				}
 				// Several starts: what goes wrong on one day must not decide.
 				double Sum(bool works) => Enumerable.Range(0, 8).Sum(i => Cash(works, i * 7));
@@ -187,20 +197,20 @@ namespace WebArtWork.CoffeeShop.Tests
 			}
 			var away = Prepared();
 			var watched = Prepared();
-			Assert.Greater(away.State.AdMinutes, 0);
+			Assert.Greater(away.State.SupplyMinutes, 0);
 			away.Advance(1700);
 			for (var i = 0; i < 1700; i++) watched.Advance(1);
 			Assert.AreEqual(JsonConvert.SerializeObject(watched.State), JsonConvert.SerializeObject(away.State));
-			Assert.AreEqual(0, away.State.AdMinutes);
+			Assert.AreEqual(0, away.State.SupplyMinutes);
 		}
 
 		[Test]
 		public void PreparedWork_HasALimit()
 		{
 			var business = NewShop();
-			business.StartShift(RoleIds.Marketing);
+			business.StartShift(RoleIds.Purchasing);
 			for (var i = 0; i < 50; i++) business.FinishWork(1);
-			Assert.AreEqual(Business.MostMinutes, business.State.AdMinutes);
+			Assert.AreEqual(Business.MostMinutes, business.State.SupplyMinutes);
 			business.StartShift(RoleIds.PastryCook);
 			for (var i = 0; i < 50; i++) business.FinishWork(1);
 			Assert.AreEqual(Business.MostDesserts, business.State.FreshDesserts);
@@ -234,7 +244,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var json = Newtonsoft.Json.Linq.JObject.FromObject(NewShop().State);
 			foreach (var name in new[] { "FreshDesserts", "AdMinutes", "SupplyMinutes", "BookMinutes", "Learned", "Shown" }) json.Remove(name);
 			var state = json.ToObject<BusinessState>();
-			Assert.AreEqual(0, state.AdMinutes);
+			Assert.AreEqual(0, state.SupplyMinutes);
 			Assert.IsFalse(new Business(state).WasShown(RoleIds.Barista));
 			Assert.IsTrue(state.Open);
 		}
@@ -260,13 +270,13 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.AreEqual(Help.Alone, business.HelpWith(skill), skill.Id);
 				Assert.IsFalse(Finish(business, 1, skill).Mastered, "Learned once");
 				Assert.AreEqual(skill.Needed, business.Learned(skill));
-				Assert.AreEqual(Learning.Of(skill.RoleId).Count() == 1, business.KnowsAll(skill.RoleId));
+				Assert.AreEqual(business.ToLearn(skill.RoleId).Count() == 1, business.KnowsAll(skill.RoleId));
 			}
 		}
 
 		static WorkResult Finish(Business business, double quality, Skill skill)
 		{
-			for (var i = 0; i < 5000 && business.MyOrder == null && (skill.RoleId == RoleIds.Barista || skill.RoleId == RoleIds.Cashier); i++)
+			for (var i = 0; i < 5000 && business.MyOrder == null && business.TableOrder == null && (skill.RoleId == RoleIds.Barista || skill.RoleId == RoleIds.Cashier || skill.RoleId == RoleIds.Waiter || skill.RoleId == RoleIds.Chef); i++)
 			{
 				business.WantsOrder = true;
 				business.Advance(1);
@@ -294,6 +304,9 @@ namespace WebArtWork.CoffeeShop.Tests
 				for (var seed = 1; seed <= 80; seed++)
 				{
 					var business = NewShop();
+					// Everything that can be learned is on the menu, and its goods have come.
+					foreach (var line in business.Menu) business.SetOnMenu(line.Id, true);
+					business.Advance(Business.DayTicks * 2);
 					business.State.CustomerNumber = seed * 13;
 					business.StartShift(role.Id);
 					var job = Jobs.Create(role.Id, business, seed);

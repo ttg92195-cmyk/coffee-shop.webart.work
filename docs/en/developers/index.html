@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Add your software to the game | Coffee Shop Business Simulator</title>
+	<meta name="description" content="How to add a real product to Coffee Shop Business Simulator: copy the folder of a similar one, change it, run the tests, open a pull request.">
+	<link rel="canonical" href="https://coffee-shop.webart.work/en/developers/">
+	<link rel="alternate" hreflang="uk" href="https://coffee-shop.webart.work/developers/">
+	<link rel="alternate" hreflang="en" href="https://coffee-shop.webart.work/en/developers/">
+	<link rel="alternate" hreflang="x-default" href="https://coffee-shop.webart.work/developers/">
+	<link rel="icon" href="/favicon.ico" sizes="48x48">
+	<link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any">
+	<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+	<meta property="og:type" content="article">
+	<meta property="og:title" content="Add your software to the game">
+	<meta property="og:description" content="How to add a real product to Coffee Shop Business Simulator: copy the folder of a similar one, change it, run the tests, open a pull request.">
+	<meta property="og:url" content="https://coffee-shop.webart.work/en/developers/">
+	<meta property="og:image" content="https://coffee-shop.webart.work/seo-image.jpg">
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="theme-color" content="#1f5c4d">
+	<link rel="stylesheet" href="/site.css">
+</head>
+<body class="guide">
+	<a class="skip" href="#main">Skip to content</a>
+	<header>
+		<div class="wrap">
+			<a class="brand" href="/en/"><img src="/favicon.svg" alt="" width="40" height="40">Coffee Shop Business Simulator</a>
+			<nav aria-label="Main"><a href="#start">Set up</a><a href="#add">Add yours</a><a href="#kinds">Three kinds</a><a href="#send">Pull request</a></nav>
+			<div class="lang" role="group" aria-label="Language"><a href="/developers/" lang="uk" hreflang="uk" aria-label="Українська">UA</a><a href="/en/developers/" lang="en" hreflang="en" aria-label="English" aria-current="page">EN</a></div>
+		</div>
+	</header>
+	<main id="main">
+		<div class="hero">
+			<div class="wrap">
+				<h1>Add your software to the game.</h1>
+				<p class="lead">Players run a coffee shop with real products: Waiter Cloud, VRoom and EduDB. Yours can be the next one they choose. Copy the folder of a similar product, make it yours and send a pull request.</p>
+			</div>
+		</div>
+		<section id="kind">
+			<div class="wrap">
+				<h2>Which kind is yours?</h2>
+<div class="scroll"><table class="kinds"><thead><tr><th scope="col">What your product does</th><th scope="col">Class</th><th scope="col">Folder to copy</th><th scope="col">Where players see it</th></tr></thead><tbody><tr><td>Runs the shop: till, stock, shifts, bills</td><td><code>CrmSoftware</code></td><td><code>WaiterCloud/</code></td><td>CRM</td></tr><tr><td>Draws rooms in 3D</td><td><code>InteriorSoftware</code></td><td><code>VRoom/</code></td><td>Interior</td></tr><tr><td>Finds people to hire</td><td><code>HiringSoftware</code></td><td><code>EduDB/</code></td><td>Team</td></tr></tbody></table></div><p>As soon as there are two of a kind, the game shows the button <b>Other programs</b> and a list to choose from. You do not have to build that. If your product is something else, <a href="https://github.com/WebArtWork/coffee-shop.webart.work/issues">open an issue</a> first: a new kind changes the game itself.</p>
+			</div>
+		</section>
+		<section id="tree">
+			<div class="wrap">
+				<h2>How it is built</h2>
+<p>Each product has one folder with everything that belongs to it. The rest of the game never names a product: it asks the library.</p><pre><code>Assets/Scripts/Software/
+	SoftwareLibrary.cs      the list, one line for each
+	CrmSoftware.cs          contract: plans, colours, pages
+	InteriorSoftware.cs     contract: reads projects
+	HiringSoftware.cs       contract: people
+	WaiterCloud/            one product
+		WaiterCloud.cs
+		WaiterCloudTexts.cs
+		Resources/waiter-cloud.png
+	VRoom/
+	EduDB/</code></pre>
+			</div>
+		</section>
+		<section id="start">
+			<div class="wrap">
+				<h2>Set up</h2>
+<ol><li>Install <a href="https://unity.com/download">Unity Hub</a> and Unity <b>6000.7.1f1</b>, exactly this version.</li><li>Fork <a href="https://github.com/WebArtWork/coffee-shop.webart.work">the repository</a> on GitHub, then clone your fork and make a branch:<pre><code>git clone https://github.com/&lt;your-name&gt;/coffee-shop.webart.work.git
+cd coffee-shop.webart.work
+git switch -c feat/software-my-crm</code></pre></li><li>Open the folder in Unity Hub. The first start downloads the engine packages and takes some minutes.</li><li>Open the scene <code>Assets/Scenes/Main</code> and press Play.</li></ol>
+			</div>
+		</section>
+		<section id="add">
+			<div class="wrap">
+				<h2>Add yours, step by step</h2>
+<ol class="steps"><li><h3>Copy a folder</h3><p>In Unity, in the Project window, select the folder of the similar product and press Ctrl+D. Give the copy the name of your product. Copy it in Unity, not in Explorer: a copy made outside takes the <code>.meta</code> files with it, and then two files have the same id. Unity shows errors about double names until the next step is done.</p></li><li><h3>Rename the classes</h3><p><code>WaiterCloud</code> becomes <code>MyCrm</code>, <code>WaiterCloudTexts</code> becomes <code>MyCrmTexts</code>, the files too. From a copy of Waiter Cloud, delete the class <code>PlanIds</code>: it belongs to that product.</p></li><li><h3>Fill in who you are</h3><p><code>Id</code> in small letters with hyphens, for example <code>my-crm</code>. It goes into the saves of players, so it can never change. Then <code>Name</code> (up to 20 letters), <code>Kind</code> (up to 50), <code>About</code> (up to 110) and <code>Site</code>.</p></li><li><h3>Put in your logo</h3><p>A square PNG, 256 x 256 is enough, in <code>Resources</code> of your folder. Its name is your id: <code>my-crm.png</code>.</p></li><li><h3>Translate</h3><p>The game speaks English and Ukrainian. The English text in the code is the key, and your <code>Texts</code> file has the Ukrainian for each one.</p></li><li><h3>Add one line to the list</h3><p>In <code>SoftwareLibrary.cs</code>, at the end of the list of your kind:</p><pre><code>static readonly List&lt;CrmSoftware&gt; Programs = new List&lt;CrmSoftware&gt;
+{
+	new WaiterCloud(),
+	new MyCrm(),
+};</code></pre></li><li><h3>Look at it</h3><p>Press Play and open CRM, Interior or Team, then <b>Other programs</b>.</p></li></ol>
+			</div>
+		</section>
+		<section id="kinds">
+			<div class="wrap">
+				<h2>What each kind has to do</h2>
+<h3>CRM</h3><ul><li><b>Plans.</b> One to three, from the cheapest to the dearest. The first one costs 0: it is what is left when the player does not pay. If your product has no free plan, add one with no parts. Prices are the real ones, in hryvnias a month.</li><li><b>Parts.</b> A plan opens parts of the business: <code>Pos</code> (till), <code>Stock</code>, <code>Accounting</code>, <code>Shifts</code>, <code>Loyalty</code>, <code>OnlineOrders</code>. What a part does is the same for every CRM, so nobody wins by numbers. One of the plans needs the till.</li><li><b>Ids of plans</b> begin with your id: <code>my-crm-start</code>. They are in saves as well.</li><li><b>Colours</b> in <code>CrmTheme</code>. A test checks that everybody can read them.</li></ul><pre><code>new Plan
+{
+	Id = &quot;my-crm-start&quot;, Name = &quot;Start&quot;, MonthFee = 500,
+	Adds = &quot;Adds the till and shifts&quot;,
+	Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts },
+},</code></pre><h3>Your own pages</h3><p>You get all pages for free, in your colours. To draw one yourself, override <code>Page</code> (tablet and phone) or <code>Device</code> (the screen of somebody at work) and return <code>true</code>. A page only shows numbers. It never changes the business, and it never explains how to do the work: colleagues do that.</p><pre><code>public override bool Page(GameScreens.Place page, CrmPage on)
+{
+	// Everything else stays on the shared pages.
+	if (page != GameScreens.Place.Dashboard) return false;
+	CrmLook.Header(on.Kit, on.Panel, on.Area.width, 32, &quot;Dashboard&quot;, Name, null, 84);
+	var sales = CrmLook.Stat(on.Kit, on.Panel, &quot;Sales today&quot;, 32, 120, 300, 120);
+	on.Live = () =&gt; sales.text = UiKit.Money(on.Business.State.Today.Sales);
+	return true;
+}</code></pre><h3>Interior</h3><ul><li><code>FindId</code> finds the id of a project in the link that the player pasted, or returns <code>null</code>.</li><li><code>Open</code> returns a <code>RoomSource</code>. It reads a project and turns it into a <code>VRoomProject</code>: walls, doors, windows and furniture, in metres. This is the common format of the engine, not only of VRoom.</li><li><code>Catalog</code> says what each piece is, with tags such as <code>coffee:till</code> or <code>coffee:machine</code>. All of them are in <code>RoomTags</code>. A room without a till and a coffee machine opens, but earns nothing.</li><li>Models are glTF binary files (<code>.glb</code>) over https, at most 48 MB each.</li><li>Keep a copy on the device, so that a room opens again without a network. Read only: never sign in, never write, never send anything about the player.</li></ul><h3>People</h3><ul><li>Only the words and the logo are needed. The game makes up the people from your id and the day, so your service has other people than the next one.</li><li><code>Knows</code> says for which roles there is somebody. A service only for cooks returns <code>true</code> for <code>RoleIds.Chef</code> and <code>RoleIds.PastryCook</code>.</li><li>Never bring in real persons, not even their names.</li></ul>
+			</div>
+		</section>
+		<section id="test">
+			<div class="wrap">
+				<h2>Test</h2>
+<p>In Unity open <b>Window, General, Test Runner</b>. Run <code>SoftwareTests</code> first: it takes seconds and tells you in words what is missing. Then run all of EditMode and PlayMode. <code>AYearAway_IsQuick</code> measures speed and can fail on a slow computer: say so in the pull request.</p>
+			</div>
+		</section>
+		<section id="send">
+			<div class="wrap">
+				<h2>Open a pull request</h2>
+<ol><li>Change only your folder and one line in <code>SoftwareLibrary.cs</code>. If the game itself has to change for you, open an issue first.</li><li>Commit the <code>.meta</code> files that Unity made for your files.</li><li>Push your branch and open a pull request to <code>master</code>. Add two pictures: your card in the list and your screen in the game.</li><li>CodeRabbit reviews it first, then a person from Web Art Work. Answer every comment with a fix or a reason.</li><li>After the merge your product is in the next release.</li></ol><h3>Before you send it</h3><ul><li>The product is real, and you may use its name and logo.</li><li>Prices and promises are those of your site.</li><li>No keys, tokens or passwords in the code. The repository is public.</li><li>No new packages without an issue first.</li><li>No texts about other products, and nothing that says they are worse.</li><li>Your code comes under the MIT license of the repository.</li></ul>
+			</div>
+		</section>
+	</main>
+	<footer>
+		<div class="wrap">Made by <a href="https://webart.work">Web Art Work</a> on the <a href="https://3d.itkamianets.com">IT Kamianets 3D Engine</a>. <a href="https://github.com/WebArtWork/coffee-shop.webart.work">Code and feedback</a></div>
+	</footer>
+</body>
+</html>

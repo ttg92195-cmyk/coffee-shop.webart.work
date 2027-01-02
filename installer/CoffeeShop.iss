@@ -4,7 +4,7 @@
 ; The installer is written to Builds\Installer.
 
 #define AppName "Coffee Shop Business Simulator"
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 #define AppExe "CoffeeShop.exe"
 
 [Setup]
