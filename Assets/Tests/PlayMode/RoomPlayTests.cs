@@ -862,7 +862,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			{
 				if (page != GameScreens.Place.Dashboard) return false;
 				on.Kit.Card("SamplePage", on.Panel, 32, 120, on.Area.width - 64, 200, Palette.Oat);
-				var sales = CrmLook.Stat(on.Kit, on.Panel, "Sales today", 32, 340, 300, 120);
+				var sales = MmKit.Stat(on.Kit, on.Panel, "Sales today", 32, 340, 300, 120);
 				on.Live = () =>
 				{
 					Lives++;

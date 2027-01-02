@@ -289,3 +289,10 @@ Upstream (WebArtWork master) က engine code များကို **package ၂
   reference ကို အတွင်းပါး update လုပ်သဖြင့် SwapOn လုပ်လျှင် stale ဖြစ်သည်။ Device chrome သည်
   Latin/digits သာ (legacy Text ဖြင့် ကောင်း)၊ မြန်မာဆိုင်နာမည် label တစ်ခုသာ unshaped ကျန်မည် —
   သိထားသည့် ကန့်သတ်ချက်။
+
+### ၁၀.၄ Run #27 failure — PlayMode test အတွင်း package API (2027-01-02)
+
+- Error တစ်ခုတည်း — `RoomPlayTests.cs(865)`: test ရဲ့ fake CRM program က `CrmLook.Stat(on.Kit, ...)`
+  ခေါ်သည် (`CrmPage.Kit` ကို MmKit ပြောင်းပြီးသည်နှင့်)။ Fix — `MmKit.Stat(on.Kit, ...)` wrapper။
+- သင်ခန်းစာ — package-API sed များကို `Assets/Scripts` ကိုသာ ကန့်သတ်ခဲ့လို့ `Assets/Tests` က လွတ်သည် —
+  နောက်အကြိမ် pattern ရှာသောအခါ Tests folder ပါ ရှာပါ။
